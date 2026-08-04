@@ -28,10 +28,11 @@ public class SecondChanceTests
         await Assert.That(room.StatusOf(Bob)).IsEqualTo(RoundStatus.Active);
         await Assert.That(room.LineOf(Bob).HasSecondChance).IsFalse();   // no longer a live one
         await Assert.That(room.NumbersOf(Bob)).IsEquivalentTo(new[] { 5 });
-        // Only the duplicate is discarded now; the spent Second Chance stays face up until the
-        // round ends, so the table remembers it saved a bust.
-        await Assert.That(room.DiscardCount).IsEqualTo(discardBefore + 1);
+        // Neither card is discarded now — the spent Second Chance and the duplicate it saved them
+        // from both stay face up until the round ends, so the table remembers the whole thing.
+        await Assert.That(room.DiscardCount).IsEqualTo(discardBefore);
         await Assert.That(room.LineOf(Bob).Spent.Any(c => c is ActionCard { Kind: ActionKind.SecondChance })).IsTrue();
+        await Assert.That(room.LineOf(Bob).Spent.Any(c => c is NumberCard { Value: 5 })).IsTrue();
     }
 
     [Test]
@@ -45,7 +46,8 @@ public class SecondChanceTests
         room.Hit(Bob);   // a fresh Second Chance -> held again, the spent one doesn't count
 
         await Assert.That(room.LineOf(Bob).HasSecondChance).IsTrue();
-        await Assert.That(room.LineOf(Bob).Spent.Count).IsEqualTo(1);
+        // The spent Second Chance and the duplicate it saved him from are both set aside.
+        await Assert.That(room.LineOf(Bob).Spent.Count).IsEqualTo(2);
     }
 
     [Test]

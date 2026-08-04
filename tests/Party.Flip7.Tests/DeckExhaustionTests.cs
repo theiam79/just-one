@@ -5,10 +5,11 @@ namespace Party.Flip7.Tests;
 public class DeckExhaustionTests
 {
     [Test]
-    public async Task A_spent_second_chance_stays_out_of_the_discard_pile()
+    public async Task A_spent_second_chance_and_its_duplicate_stay_out_of_the_discard_pile()
     {
-        // Bob spends a Second Chance. Only the duplicate reaches the discard pile; the spent card
-        // stays face up in front of Bob until the round ends, so a reshuffle can't take it back.
+        // Bob spends a Second Chance. Neither the spent card nor the duplicate it saved him from
+        // reaches the discard pile — both stay face up in front of Bob until the round ends, so a
+        // reshuffle can't take them back.
         var room = ExactDeck(
             Num(5), Num(2), Num(3),   // deal
             SecondChance,             // Bob
@@ -20,11 +21,11 @@ public class DeckExhaustionTests
         room.Hit(Bob);     // Second Chance
         room.Stay(Carol);
         room.Stay(Alice);
-        room.Hit(Bob);     // duplicate 5 -> Second Chance spent, only the 5 discarded
+        room.Hit(Bob);     // duplicate 5 -> Second Chance spent; nothing discarded
 
-        await Assert.That(room.DiscardCount).IsEqualTo(1);
+        await Assert.That(room.DiscardCount).IsEqualTo(0);
         await Assert.That(room.DeckCount).IsEqualTo(1);
-        await Assert.That(room.LineOf(Bob).Spent.Count).IsEqualTo(1);
+        await Assert.That(room.LineOf(Bob).Spent.Count).IsEqualTo(2);
     }
 
     [Test]

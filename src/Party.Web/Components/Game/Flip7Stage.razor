@@ -64,7 +64,7 @@ else
            table would be a row of empty seats. The standings carry the result instead. *@
         @if (_view.Phase is Flip7Phase.Dealing or Flip7Phase.Turns)
         {
-            <Flip7Table View="_view" />
+            <Flip7Table View="_view" SortByValue="_sortByValue" OnToggleSort="() => _sortByValue = !_sortByValue" />
         }
 
         @* Round-by-round scorecard, once a round is in the books — during play and after. *@
@@ -118,6 +118,9 @@ else
 
 @code {
     private Flip7View? _view;
+
+    // Held here, not on the table, so the sort choice survives each round's table teardown.
+    private bool _sortByValue;
 
     protected override void JoinRoom(Flip7Room room, Guid playerId, string name)
     {

@@ -147,14 +147,29 @@ public class Flip7TableTests
         room.Stay(Alice);
         room.Hit(Bob);      // Bob: 5, 2, 8
 
-        var table = Render(ctx, room, Alice);
-        var drawOrder = Seat(table, "Bob").QuerySelectorAll(".f7card").Select(c => c.TextContent);
-        await Assert.That(string.Join(",", drawOrder)).IsEqualTo("5,2,8");   // draw order by default
+        var drawn = Render(ctx, room, Alice);   // SortByValue defaults false
+        await Assert.That(string.Join(",", Seat(drawn, "Bob").QuerySelectorAll(".f7card").Select(c => c.TextContent)))
+            .IsEqualTo("5,2,8");   // draw order by default
+
+        var sorted = ctx.Render<Flip7Table>(p => p
+            .Add(x => x.View, Flip7View.Build(room, Alice))
+            .Add(x => x.SortByValue, true));
+        await Assert.That(string.Join(",", Seat(sorted, "Bob").QuerySelectorAll(".f7card").Select(c => c.TextContent)))
+            .IsEqualTo("2,5,8");
+    }
+
+    [Test]
+    public async Task The_sort_toggle_asks_its_parent_to_flip_the_preference()
+    {
+        using var ctx = new BunitContext();
+        var toggled = false;
+        var table = ctx.Render<Flip7Table>(p => p
+            .Add(x => x.View, Flip7View.Build(Room(new NumberCard(1), new NumberCard(2), new NumberCard(3)), Alice))
+            .Add(x => x.OnToggleSort, () => toggled = true));
 
         table.Find(".f7sort .btn").Click();
 
-        var byValue = Seat(table, "Bob").QuerySelectorAll(".f7card").Select(c => c.TextContent);
-        await Assert.That(string.Join(",", byValue)).IsEqualTo("2,5,8");
+        await Assert.That(toggled).IsTrue();
     }
 
     [Test]
@@ -168,14 +183,15 @@ public class Flip7TableTests
         room.Stay(Alice);
         room.Hit(Bob);      // Bob draws +10 — line is now 5, ♻, +10 in draw order
 
-        var table = Render(ctx, room, Alice);
-        await Assert.That(string.Join(",", Seat(table, "Bob").QuerySelectorAll(".f7card").Select(c => c.TextContent)))
+        var drawn = Render(ctx, room, Alice);
+        await Assert.That(string.Join(",", Seat(drawn, "Bob").QuerySelectorAll(".f7card").Select(c => c.TextContent)))
             .IsEqualTo("5,♻,+10");
 
-        table.Find(".f7sort .btn").Click();
-
+        var sorted = ctx.Render<Flip7Table>(p => p
+            .Add(x => x.View, Flip7View.Build(room, Alice))
+            .Add(x => x.SortByValue, true));
         // Number, then modifier, then the action card — the ♻ falls to the end.
-        await Assert.That(string.Join(",", Seat(table, "Bob").QuerySelectorAll(".f7card").Select(c => c.TextContent)))
+        await Assert.That(string.Join(",", Seat(sorted, "Bob").QuerySelectorAll(".f7card").Select(c => c.TextContent)))
             .IsEqualTo("5,+10,♻");
     }
 

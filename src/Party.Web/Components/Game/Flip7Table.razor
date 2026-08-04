@@ -6,8 +6,8 @@
 
 <div class="f7sort">
     <button class="btn tiny ghost" title="Order the cards in each line by draw order or by value"
-            @onclick="() => _sortByValue = !_sortByValue">
-        sort: @(_sortByValue ? "by value" : "draw order")
+            @onclick="OnToggleSort">
+        sort: @(SortByValue ? "by value" : "draw order")
     </button>
 </div>
 
@@ -90,11 +90,14 @@
 @code {
     [Parameter, EditorRequired] public required Flip7View View { get; set; }
 
-    // A per-viewer display preference: leave lines in draw order, or line them up by value.
-    private bool _sortByValue;
+    // A per-viewer display preference, held by the stage so it survives round-to-round when this
+    // table is torn down and rebuilt.
+    [Parameter] public bool SortByValue { get; set; }
+
+    [Parameter] public EventCallback OnToggleSort { get; set; }
 
     private IEnumerable<Card> Ordered(IReadOnlyList<Card> line) =>
-        _sortByValue ? line.OrderBy(SortKey) : line;
+        SortByValue ? line.OrderBy(SortKey) : line;
 
     // Numbers first, in value order, then modifiers, then action cards. OrderBy is stable, so
     // cards with the same key stay in the order they were drawn.

@@ -560,11 +560,11 @@ public sealed class Flip7Room : RoomBase
                 if (hand.Tableau.SecondChance is { } saved)
                 {
                     // The Second Chance is spent but stays face up (translucent) until the round
-                    // ends, so the table remembers it saved a bust; only the duplicate leaves
-                    // play. The turn ends there — no replacement card until their next go — and
-                    // they stay active.
+                    // ends, and the duplicate it saved them from stays alongside it — both shown
+                    // spent, so the table remembers what happened. The turn ends there — no
+                    // replacement card until their next go — and they stay active.
                     hand.Tableau.Spend(saved);
-                    _discard.Add(number);
+                    hand.Tableau.AddSpent(number);
                     Narrate($"{Name(id)}'s Second Chance cancels the second {number.Value}.", Flip7LogKind.SecondChance);
                     return;
                 }

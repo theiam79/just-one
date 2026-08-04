@@ -44,7 +44,7 @@ public class AutoHitTests
         // The duplicate spent the Second Chance; Bob survives, and with the cover gone the run stops
         // and hands the decision back.
         await Assert.That(room.LineOf(Bob).HasSecondChance).IsFalse();
-        await Assert.That(room.LineOf(Bob).Spent.Count).IsEqualTo(1);
+        await Assert.That(room.LineOf(Bob).Spent.Count).IsEqualTo(2);   // the spent card and its duplicate
         await Assert.That(room.StatusOf(Bob)).IsEqualTo(RoundStatus.Active);
         await Assert.That(room.Round!.CurrentPlayerId).IsEqualTo(Bob);
     }
@@ -78,7 +78,7 @@ public class AutoHitTests
 
         await Assert.That(room.NumbersOf(Bob)).IsEquivalentTo(new[] { 5, 6, 7 });
         await Assert.That(room.LineOf(Bob).HasSecondChance).IsFalse();
-        await Assert.That(room.LineOf(Bob).Spent.Count).IsEqualTo(1);
+        await Assert.That(room.LineOf(Bob).Spent.Count).IsEqualTo(2);   // the spent card and its duplicate
         await Assert.That(room.Round!.CurrentPlayerId).IsEqualTo(Bob);   // now waiting
     }
 

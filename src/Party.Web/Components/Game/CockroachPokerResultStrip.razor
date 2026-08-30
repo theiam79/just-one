@@ -1,0 +1,109 @@
+@using Party.CockroachPoker
+
+@* The reveal. There is no Revealing phase and no server-side pause: the moment a call resolves,
+   LastResolution goes non-null and every circuit re-renders from the same room state, so the beat
+   lands at the same instant for everyone with no JavaScript and no interstitial anybody has to be
+   let out of.
+
+   And it persists. Nothing about this moment is fleeting — the card is face up in front of
+   somebody from now on — so the strip stays until the next card resolves, and the argument about
+   what Bob said two links ago can be had while looking at it.
+
+   The retro-marked chain underneath is the point of the whole component. Until this render the
+   chain could not be judged, because nobody knew what the card was; now everybody does, and each
+   claim in it turns out to have been true or a lie. That is spec §6.5's designed information
+   channel — a lie is remembered, and it costs the liar the next round too — made visible.
+   Doubling colour with ✓ and ✗ rather than leaving it to the mint and the red, because "who was
+   lying" is not a thing to lose to a stylesheet. *@
+
+@if (View.LastResolution is { } result)
+{
+    <div class="cpstrip">
+        @* Written out here rather than as a CockroachPokerCard, and the reason is narrow: the
+           flip animation is `.cpcard.flipping`, both classes on one element, and that component
+           deliberately takes no flags at all so that it can never be told to hide a card. The
+           halves that carry meaning come from its own statics, so the two faces cannot drift.
+
+           Keyed on the round number so the next resolution builds a *new* element and animates
+           once, rather than re-using this one and never running again. *@
+        <span @key="result.RoundNumber"
+              class="cpcard flipping @CockroachPokerCard.Tint(result.Card.Creature)">
+            <span aria-hidden="true">@CockroachPokerCard.Glyph(result.Card.Creature)</span>
+            @Creatures.Title(result.Card.Creature)
+            <span class="cppip @CockroachPokerCard.Pip(result.Card.Colour)"
+                  title="@CockroachPokerCard.PipTitle(result.Card.Colour)"></span>
+        </span>
+
+        <div class="cpverdict">@Verdict(result)</div>
+
+        @* One line per claim, in the order they were made, each judged against the card that has
+           just been turned over. The offerer's own claim is judged too: they were the one person
+           who knew, so their line is the one worth reading first. *@
+        @foreach (var link in result.Chain)
+        {
+            var told = link.Claim == result.Card.Creature;
+
+            <span class="cplink @(told ? "true" : "lie")" title="@LinkTitle(link, told, result)">
+                @View.NameOf(link.ClaimantId)
+                @* The same glyph and the same sentence the live chain used a moment ago, off the
+                   same statics: it is one chain, and only what can be said about it has changed. *@
+                @if (CockroachPokerChain.SightMark(link.Sight) is { } mark)
+                {
+                    <span class="cpsight" title="@CockroachPokerChain.SightTitle(link.Sight, View.NameOf(link.ClaimantId))">@mark</span>
+                }
+                <span aria-hidden="true">→</span>
+                @View.NameOf(link.ToId)
+                <span>“@Creatures.WithArticle(link.Claim)”</span>
+                @* Not aria-hidden, unlike the arrow: this glyph is the finding, and it is the one
+                   mark on the strip that has to survive both a screen reader and a stylesheet. *@
+                <span title="@(told ? "True" : "A lie")">@(told ? "✓" : "✗")</span>
+            </span>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public required CockroachPokerView View { get; set; }
+
+    /// <summary>
+    /// The sentence the table would actually say, in one of four shapes.
+    /// </summary>
+    /// <remarks>
+    /// The two axes are independent — whether the claim was true, and whether the caller believed
+    /// it — so there are four, and collapsing them into "right"/"wrong" would lose the half people
+    /// care about: whether they were lied to. Who ends up with the card is read off the engine's
+    /// own <c>TakerId</c> rather than worked out again from the verdict, because this is the rule
+    /// published summaries most often get backwards and a sentence that disagreed with the pile
+    /// underneath it would be worse than no sentence.
+    /// </remarks>
+    private string Verdict(Resolution result)
+    {
+        var caller = View.NameOf(result.CallerId);
+        var taker = View.NameOf(result.TakerId);
+        var actual = Creatures.WithArticle(result.Card.Creature);
+
+        return (result.Believed, result.CallWasRight) switch
+        {
+            (true, true) => $"It really is {actual}. {caller} called it right — {taker} takes it.",
+            (true, false) => $"It's {actual}, not {Creatures.WithArticle(result.Claim)}. {caller} believed it — {taker} takes it.",
+            (false, true) => $"It's {actual}, not {Creatures.WithArticle(result.Claim)}. {caller} called the bluff — {taker} takes it.",
+            (false, false) => $"It really is {actual}. {caller} doubted it — {taker} takes it.",
+        };
+    }
+
+    // A blind passer who is wrong is not a liar, and the tooltip is where that distinction fits:
+    // they said so at the time, in public, and the chain recorded it.
+    private string LinkTitle(ClaimLink link, bool told, Resolution result)
+    {
+        var said = Creatures.WithArticle(link.Claim);
+        var was = Creatures.WithArticle(result.Card.Creature);
+        var who = View.NameOf(link.ClaimantId);
+
+        return (told, link.Sight) switch
+        {
+            (true, _) => $"{who} said {said}, and it is {was}",
+            (false, ClaimSight.Blind) => $"{who} said {said} without having looked — it's {was}",
+            _ => $"{who} said {said}, knowing it's {was}",
+        };
+    }
+}

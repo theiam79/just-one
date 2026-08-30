@@ -1,0 +1,71 @@
+@using Party.CockroachPoker
+
+@* Who said what to whom, kept on screen for the whole round rather than scrolled away into the
+   feed. Everything in it was said out loud or seen across the table, and it is the only evidence
+   anybody has: by the third link the question has stopped being "is this a bat" and become "why
+   did Bob look at it and still say bat".
+
+   Whether each claimant had seen the card is part of the record and is marked, because it is
+   public — you can watch somebody peek. What they saw is not here and cannot be: a ClaimLink has
+   no field for it. Nor is there any mark for true or false while the card is still face down;
+   the result strip retro-marks the chain after the reveal, when it is finally allowed to know. *@
+
+@if (View.InFlight is { Chain.Count: > 0 } flight)
+{
+    <div class="cpchain">
+        @for (var i = 0; i < flight.Chain.Count; i++)
+        {
+            var link = flight.Chain[i];
+
+            @if (i > 0)
+            {
+                <span aria-hidden="true">·</span>
+            }
+
+            <span class="cplink">
+                @View.NameOf(link.ClaimantId)
+                @if (SightMark(link.Sight) is { } mark)
+                {
+                    <span class="cpsight" title="@SightTitle(link.Sight, View.NameOf(link.ClaimantId))">@mark</span>
+                }
+                <span aria-hidden="true">→</span>
+                @View.NameOf(link.ToId)
+                <span>“@Creatures.WithArticle(link.Claim)”</span>
+            </span>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public required CockroachPokerView View { get; set; }
+
+    /// <summary>
+    /// Whether the claimant had looked, as a glyph. The offerer is unmarked: the card came out of
+    /// their own hand, so "they knew" is not news about the first link, it is what the first link
+    /// means.
+    /// </summary>
+    /// <remarks>
+    /// Public and static because the result strip draws this same chain a second time, once the
+    /// card can be judged. It is one chain and it has to read as one — the same three glyphs and
+    /// the same three sentences before and after the reveal, or the retro-marked copy looks like
+    /// a different record of a different round.
+    /// </remarks>
+    public static string? SightMark(ClaimSight sight) => sight switch
+    {
+        ClaimSight.Peeked => "👁",
+        ClaimSight.Blind => "🚫👁",
+        _ => null,
+    };
+
+    /// <summary>
+    /// The same fact in words. A blind pass is a real move rather than a lazy one — it is the only
+    /// way to hand a card on and be able to say, truthfully, that you have no idea — so this says
+    /// what it is and not just what it isn't.
+    /// </summary>
+    public static string SightTitle(ClaimSight sight, string claimant) => sight switch
+    {
+        ClaimSight.Peeked => $"{claimant} looked before passing it on",
+        ClaimSight.Blind => $"{claimant} passed it on without looking",
+        _ => $"It came out of {claimant}'s hand",
+    };
+}

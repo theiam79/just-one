@@ -1,0 +1,76 @@
+@using Party.CockroachPoker
+
+@* The holder's screen, and the one place in this app where the interesting thing is what is NOT
+   on it.
+
+   THIS COMPONENT RECEIVES NO CARD AND RENDERS NONE. It takes the view and the view's MyPeek is
+   null for the holder by construction — the room hands the face out only to somebody who offered
+   the card or who has already committed to passing it on. The back below is a plain
+   <span class="cpcard back">, not CockroachPokerCard, because CockroachPokerCard is incapable of
+   rendering a back and this span is incapable of being handed a Card. Neither of them can be
+   talked into the other's job by a later edit.
+
+   That null is the whole game. A holder who could see the card would simply never call wrong,
+   and there would be nothing here to play.
+
+   The headline block is public — the claim was said out loud — so it renders for everyone, and
+   only the decision rows are the holder's. That way it does not matter whether the router hands
+   this panel to the whole table or only to the person on the clock. *@
+
+@if (View.InFlight is { } flight)
+{
+    <div class="cpflight">
+        <h2>@View.NameOf(flight.ClaimantId) says this is @Creatures.WithArticle(flight.Claim).</h2>
+        <span class="cpcard back" title="Face down. Nobody can see it from here — and that includes you."></span>
+    </div>
+
+    @if (View.IAmHolder)
+    {
+        @* Equal weight, equal width, and neither one is the safe answer. *@
+        <div class="cpcall">
+            <button class="btn ok"
+                    title="@($"You believe {View.NameOf(flight.ClaimantId)}: this really is {Creatures.WithArticle(flight.Claim)}")"
+                    @onclick="() => Act(r => r.Call(View.MyId, true))">It's true</button>
+            <button class="btn bad"
+                    title="@($"You think {View.NameOf(flight.ClaimantId)} is bluffing and it's anything but {Creatures.WithArticle(flight.Claim)}")"
+                    @onclick="() => Act(r => r.Call(View.MyId, false))">It's a lie</button>
+        </div>
+
+        @* Worth spelling out every single time: the card goes to whoever was wrong, and which of
+           the two words you picked has nothing to do with it. *@
+        <p class="hint">Call it right and it goes in front of them. Call it wrong and it's yours.</p>
+
+        @if (View.MayPass)
+        {
+            <div class="cpsecondary">
+                <button class="btn"
+                        title="Look at it, then hand it on with a claim of your own. You can't call it after this."
+                        @onclick="() => Act(r => r.PassItOn(View.MyId, true))">Pass it on 👀</button>
+
+                @* Not a lapse and not a lesser version of the button beside it: passing blind is
+                   the only way to make a claim you can honestly say you know nothing about, and
+                   the table is told you did it. Small because it is the rarer move, ghost because
+                   it is the quieter one. *@
+                <button class="btn ghost tiny"
+                        title="Hand it straight on without looking. The table is told you didn't look."
+                        @onclick="() => Act(r => r.PassItOn(View.MyId, false))">pass without looking</button>
+            </div>
+        }
+        else if (flight.HolderMustCall)
+        {
+            @* Said here as well as in the feed so nobody hunts for a Pass button that was never
+               going to be there. It is arithmetic over public sets — everyone can see the chain —
+               so this line never appears for a reason the table can't work out for itself. *@
+            <p class="cpsecondary hint">Everyone's seen this one — you have to call it.</p>
+        }
+    }
+    else
+    {
+        <p class="cpwait">Waiting for @View.NameOf(flight.HolderId) to call it, or pass it on.</p>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public required CockroachPokerView View { get; set; }
+    [Parameter, EditorRequired] public required Action<Action<CockroachPokerRoom>> Act { get; set; }
+}

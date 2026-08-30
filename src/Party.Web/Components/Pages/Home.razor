@@ -43,7 +43,9 @@
 @code {
     // Any game's room may be created from here, so cap at the strictest.
     private static readonly int MaxNameLength =
-        Math.Min(GameRoom.MaxNameLength, Party.Flip7.Flip7Room.MaxNameLength);
+        Math.Min(
+            GameRoom.MaxNameLength,
+            Math.Min(Party.Flip7.Flip7Room.MaxNameLength, Party.CockroachPoker.CockroachPokerRoom.MaxNameLength));
 
     private string _name = "";
     private string _code = "";

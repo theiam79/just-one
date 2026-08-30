@@ -1,0 +1,85 @@
+@using Party.CockroachPoker
+
+@* Who to hand it to. Choosing whom to lie to is the game, so each button carries the fact that
+   decides it — the worst pile in front of that player — instead of making people read it off the
+   table below and count glyphs under a clock. The piles are face up either way; burying them
+   would only make the game harder to play, not harder to win.
+
+   Two labels here are easy to get wrong in opposite directions.
+
+   "no cards" is a warning about them: the next card that lands in front of that player ends the
+   game whichever way the call goes, because a leader with nothing to give has lost.
+
+   "away" is not a warning and above all is not a bar. An away player is a legal target — the
+   room plays their cards for them, and their absence changes nothing about the rules. The button
+   is dimmed and stays clickable. Disabling it would make closing the laptop a winning move. *@
+
+<div class="cptargets">
+    @foreach (var target in Targets)
+    {
+        <button type="button"
+                class="cptarget @(Selected == target.Id ? "sel" : "") @(target.InDanger ? "danger" : "") @(target.IsConnected ? "" : "away")"
+                @onclick="() => OnSelect.InvokeAsync(target.Id)">
+            <span class="player-name">@target.Name</span>
+
+            @if (Worst(target) is { } worst)
+            {
+                <span class="badge @(target.InDanger ? "bad" : "soft")" title="@PileTitle(target, worst)">
+                    @(target.InDanger ? "⚠ " : "")@worst.Count @Plural(worst.Creature, worst.Count)
+                </span>
+            }
+
+            @if (target.OutOfCards)
+            {
+                <span class="badge bad" title="They have nothing left to lead with — any card that lands here ends the game">no cards</span>
+            }
+
+            @if (!target.IsConnected)
+            {
+                <span class="badge soft" title="Not at the keyboard. Still a legal target: the table plays their cards for them">away</span>
+            }
+        </button>
+    }
+</div>
+
+@code {
+    /// <summary>
+    /// Who this player may give it to, already filtered by the view for the chain and for
+    /// themselves. Rendered as given, including anyone who is away.
+    /// </summary>
+    [Parameter, EditorRequired] public required IReadOnlyList<CockroachPokerPlayerView> Targets { get; set; }
+
+    [Parameter] public Guid? Selected { get; set; }
+
+    [Parameter] public EventCallback<Guid> OnSelect { get; set; }
+
+    /// <summary>How many of one creature loses here — four, or five head to head. Said out loud
+    /// in the tooltip, because a player who learnt "four is out" in a six-handed game has to be
+    /// told on the button itself that this one is different.</summary>
+    [Parameter, EditorRequired] public required int Threshold { get; set; }
+
+    // Biggest first is the rules' own ordering, so the front of the list is the threat.
+    private static CreaturePile? Worst(CockroachPokerPlayerView target) =>
+        target.Piles.Count > 0 ? target.Piles[0] : null;
+
+    // Whether they are one short comes from the view's own predicate rather than being worked out
+    // again from Threshold, so the warning here and the red rim on their seat cannot disagree.
+    private string PileTitle(CockroachPokerPlayerView target, CreaturePile worst) =>
+        target.InDanger
+            ? $"{worst.Count} of {Threshold} {Plural(worst.Creature, worst.Count)} — one more and they're out"
+            : $"{worst.Count} of {Threshold} {Plural(worst.Creature, worst.Count)}";
+
+    // The printed names live in Creatures; their plurals live here, because this row is the one
+    // place in the app that counts a creature out loud ("3 cockroaches") and two of the eight
+    // don't take a bare s. Growing the engine's public surface for one row of buttons would be
+    // the worse trade — and the alternative, dodging plurals the way the pile widget does with
+    // "×3", reads as a card count rather than as the danger it is.
+    private static string Plural(Creature creature, int count) => count == 1
+        ? Creatures.Name(creature)
+        : creature switch
+        {
+            Creature.Cockroach => "cockroaches",
+            Creature.Fly => "flies",
+            _ => $"{Creatures.Name(creature)}s",
+        };
+}

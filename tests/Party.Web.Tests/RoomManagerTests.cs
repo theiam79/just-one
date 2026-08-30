@@ -1,3 +1,4 @@
+using Party.CockroachPoker;
 using Party.Core;
 using Party.Flip7;
 using Party.JustOne;
@@ -113,6 +114,16 @@ public class RoomManagerTests
     }
 
     [Test]
+    public async Task Creates_a_cockroach_poker_room()
+    {
+        var manager = new RoomManager();
+        var handle = manager.CreateRoom(GameType.CockroachPoker);
+
+        await Assert.That(handle.Game).IsEqualTo(GameType.CockroachPoker);
+        await Assert.That(handle).IsTypeOf<RoomHandle<CockroachPokerRoom>>();
+    }
+
+    [Test]
     public async Task A_new_room_carries_its_own_code()
     {
         var manager = new RoomManager();
@@ -124,18 +135,20 @@ public class RoomManagerTests
     }
 
     [Test]
-    public async Task Both_games_share_one_code_space()
+    public async Task Every_game_shares_one_code_space()
     {
-        // A player types a code and lands in whichever game it is — no "which game?" step.
+        // A player types a code and lands in whichever game it is — no "which game?" step. Driven
+        // off GameInfo.All rather than a list of games written out here, so the fourth game gets
+        // this guarantee by existing rather than by somebody remembering to come back.
         var manager = new RoomManager();
-        var justOne = manager.CreateRoom(GameType.JustOne);
-        var flip7 = manager.CreateRoom(GameType.Flip7);
 
-        await Assert.That(manager.TryGetRoom(justOne.Code, out var a)).IsTrue();
-        await Assert.That(a!.Game).IsEqualTo(GameType.JustOne);
+        foreach (var game in GameInfo.All)
+        {
+            var handle = manager.CreateRoom(game.Type);
 
-        await Assert.That(manager.TryGetRoom(flip7.Code, out var b)).IsTrue();
-        await Assert.That(b!.Game).IsEqualTo(GameType.Flip7);
+            await Assert.That(manager.TryGetRoom(handle.Code, out var found)).IsTrue();
+            await Assert.That(found!.Game).IsEqualTo(game.Type);
+        }
     }
 
     [Test]
@@ -143,9 +156,10 @@ public class RoomManagerTests
     {
         var manager = new RoomManager();
         var codes = new List<string>();
+        var games = GameInfo.All;
         for (var i = 0; i < 100; i++)
         {
-            codes.Add(manager.CreateRoom(i % 2 == 0 ? GameType.JustOne : GameType.Flip7).Code);
+            codes.Add(manager.CreateRoom(games[i % games.Count].Type).Code);
         }
 
         await Assert.That(codes.Distinct(StringComparer.OrdinalIgnoreCase).Count()).IsEqualTo(100);
@@ -192,11 +206,13 @@ public class RoomManagerTests
     public async Task Rooms_lists_every_game()
     {
         var manager = new RoomManager();
-        manager.CreateRoom(GameType.JustOne);
-        manager.CreateRoom(GameType.Flip7);
+        foreach (var game in GameInfo.All)
+        {
+            manager.CreateRoom(game.Type);
+        }
 
-        await Assert.That(manager.Rooms.Count).IsEqualTo(2);
-        await Assert.That(manager.Rooms.Select(r => r.Game).Distinct().Count()).IsEqualTo(2);
+        await Assert.That(manager.Rooms.Count).IsEqualTo(GameInfo.All.Count);
+        await Assert.That(manager.Rooms.Select(r => r.Game).Distinct().Count()).IsEqualTo(GameInfo.All.Count);
     }
 
     [Test]
@@ -230,6 +246,15 @@ public class RoomManagerTests
     }
 
     [Test]
+    public async Task A_cockroach_poker_room_starts_in_its_lobby()
+    {
+        var manager = new RoomManager();
+        var handle = (RoomHandle<CockroachPokerRoom>)manager.CreateRoom(GameType.CockroachPoker);
+
+        await Assert.That(handle.Read(r => r.Phase)).IsEqualTo(CockroachPokerPhase.Lobby);
+    }
+
+    [Test]
     public async Task Every_game_on_the_picker_can_actually_be_created()
     {
         var manager = new RoomManager();
@@ -249,5 +274,6 @@ public class RoomManagerTests
 
         await Assert.That(manager.CreateRoom(GameType.JustOne)).IsTypeOf<RoomHandle<GameRoom>>();
         await Assert.That(manager.CreateRoom(GameType.Flip7)).IsTypeOf<RoomHandle<Flip7Room>>();
+        await Assert.That(manager.CreateRoom(GameType.CockroachPoker)).IsTypeOf<RoomHandle<CockroachPokerRoom>>();
     }
 }

@@ -1,0 +1,117 @@
+@using Party.CockroachPoker
+@* Three games have a Card; this file means Cockroach Poker's. *@
+@using Card = Party.CockroachPoker.Card
+
+@* The leader's screen: a card, somebody to give it to, and a claim.
+
+   THE THREE CHOICES LIVE IN THREE FIELDS ON THIS COMPONENT AND MUST NEVER GO THROUGH Act.
+   Act calls Handle.Mutate, which takes the room lock and raises Changed for every circuit in the
+   room — so routing "I've clicked the rat" through it would re-render everybody else's screen to
+   record a choice nobody else is allowed to know about, once per tap. Worse than the cost: a
+   half-made offer held in room state is observable, and the pause between picking a card and
+   naming it is itself a tell. The room only ever sees a complete, legal offer, which is exactly
+   why CockroachPokerRoom.Offer takes all three at once. Nothing here calls Act until the button.
+
+   The offer is composed in the order a person thinks about it — what have I got, who do I want to
+   hurt, what shall I call it — but the three rows are independent and can be revisited in any
+   order until it is sent. *@
+
+<h2>Your go</h2>
+<p class="hint">Pick a card, choose who gets it, and say what it is. It doesn't have to be true.</p>
+
+<div class="cpcompose">
+    <p class="hint">Which card?</p>
+    <CockroachPokerHand Cards="View.MyHand" SelectedId="_cardId" OnSelect="PickCard" GroupByCreature="GroupHand" />
+
+    <p class="hint">Who gets it?</p>
+    <CockroachPokerTargetRow Targets="View.MyTargets" Selected="_targetId" OnSelect="PickTarget"
+                             Threshold="View.SetThreshold" />
+
+    <p class="hint">What do you call it?</p>
+    <CockroachPokerClaimRow Selected="_claim" OnPick="PickClaim" />
+
+    @* Read back in plain English, because the two halves that matter are chosen on opposite ends
+       of the screen and sliding a rat to the wrong person is not a mistake you can take back. *@
+    <p class="cppreview">@Preview</p>
+
+    <button class="btn primary big" disabled="@(!Ready)" @onclick="Send">Slide it over</button>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public required CockroachPokerView View { get; set; }
+    [Parameter, EditorRequired] public required Action<Action<CockroachPokerRoom>> Act { get; set; }
+
+    /// <summary>
+    /// The viewer's display preference for their own fan, owned by the stage so it survives each
+    /// round's teardown. Optional here: a hand that isn't grouped is still a hand.
+    /// </summary>
+    [Parameter] public bool GroupHand { get; set; }
+
+    // Local, and local is the point — see the note at the top of this file.
+    private int? _cardId;
+    private Guid? _targetId;
+    private Creature? _claim;
+
+    /// <summary>Which round the three fields above were chosen for.</summary>
+    private int _round = -1;
+
+    protected override void OnParametersSet()
+    {
+        // A new round is a new decision, so nothing survives into it. This panel is normally
+        // replaced between rounds — the responding phase always intervenes — but a stale claim
+        // reappearing under a fresh card would be a lie the player never told.
+        if (_round != View.RoundNumber)
+        {
+            _round = View.RoundNumber;
+            _cardId = null;
+            _targetId = null;
+            _claim = null;
+        }
+
+        // Anything the view no longer offers can't be sent anyway, and a selection highlight on a
+        // card that has gone is worse than none.
+        if (_cardId is { } id && !View.MyHand.Any(c => c.Id == id))
+        {
+            _cardId = null;
+        }
+
+        if (_targetId is { } target && !View.MyTargets.Any(p => p.Id == target))
+        {
+            _targetId = null;
+        }
+    }
+
+    private void PickCard(Card card) => _cardId = card.Id;
+
+    private void PickTarget(Guid id) => _targetId = id;
+
+    private void PickClaim(Creature creature) => _claim = creature;
+
+    private bool Ready => _cardId is not null && _targetId is not null && _claim is not null;
+
+    /// <summary>
+    /// The offer as a sentence, or the next thing still missing. Always one line, so the button
+    /// never jumps up the screen as the last choice is made.
+    /// </summary>
+    /// <remarks>
+    /// It says what you are about to tell them and never whether it is true. The client knows
+    /// perfectly well — it is your own card — and marking it here would make telling the truth
+    /// read differently from lying on the one screen where the two must look identical.
+    /// </remarks>
+    private string Preview =>
+        _cardId is null ? "Pick a card from your hand."
+        : _targetId is null ? "Now pick who gets it."
+        : _claim is null ? "Now say what it is."
+        : $"Tell {View.NameOf(_targetId.Value)} this is {Creatures.WithArticle(_claim.Value)}.";
+
+    // The first and only call to Act on this screen, with all three parts at once.
+    private void Send()
+    {
+        if (_cardId is not { } card || _targetId is not { } target || _claim is not { } claim)
+        {
+            return;
+        }
+
+        Act(r => r.Offer(View.MyId, card, target, claim));
+    }
+}

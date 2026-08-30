@@ -16,6 +16,20 @@
   --card-freeze: #5cb8ff;
   --card-flip3: #ffdd57;
   --card-second: #ff8fb3;  /* Second Chance */
+  /* Cockroach Poker creature tints, one per creature. The creature is this game's whole rules
+     axis — four of a kind loses, and every predicate in CockroachPokerRules takes a Creature —
+     so it is what a card, a claim button, a pile column and a seat rail all agree on, while the
+     deck's own printed colour decides nothing and gets a pip in the corner. Used as rims, rails
+     and glyph chips, never as a word: the darkest of the eight sits at 3.7:1 on --surface-2,
+     which is fine for a shape and short of the 4.5:1 a label would need. */
+  --bug-cockroach: #a9743f;
+  --bug-bat: #8f7fd0;
+  --bug-fly: #6fb3c9;
+  --bug-rat: #9aa0b5;
+  --bug-scorpion: #e0a63c;
+  --bug-spider: #cf6b7a;
+  --bug-stinkbug: #7fae5c;
+  --bug-toad: #5fb08a;
   --radius: 14px;
   font-size: 16px;
 }
@@ -111,6 +125,12 @@ input:focus { outline: 2px solid var(--accent); border-color: transparent; }
 
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .btn.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+/* A pair, and always a pair: two answers of equal weight where neither is the safe one. They are
+   outlined rather than filled precisely so that neither can be mistaken for .primary — a filled
+   mint button beside a filled red one would read as "do this / don't", and the whole point of
+   Cockroach Poker's call is that the app has no opinion about which way you should go. */
+.btn.ok { border-color: var(--ok); color: var(--ok); }
+.btn.bad { border-color: var(--bad); color: var(--bad); }
 .btn.ghost { background: transparent; }
 .btn.big { font-size: 1.15rem; padding: 0.85rem 1.4rem; }
 .btn.tiny { font-size: 0.75rem; padding: 0.15rem 0.5rem; border-radius: 6px; }
@@ -335,6 +355,17 @@ button.clue-card:disabled { cursor: default; }
 .feed-note.second-chance { border-left-color: var(--card-second); color: var(--card-second); }
 .feed-note.stay { border-left-color: #5a5f76; }
 
+/* Cockroach Poker's categories. A claim takes the room's accent because a claim is the game;
+   a call takes the shared --active violet because it is somebody acting on their turn; and the
+   reveal is the only line in the feed that states a fact, so it alone stops being italic. */
+.feed-note.cp-claim { border-left-color: var(--accent); color: var(--accent); }
+.feed-note.cp-peek { border-left-color: #7d8399; }
+.feed-note.cp-call { border-left-color: var(--active); color: #d6bcff; }
+.feed-note.cp-reveal { border-left-color: var(--text); color: var(--text); font-style: normal; font-weight: 700; }
+.feed-note.cp-danger { border-left-color: var(--bad); color: #ffb9c1; }
+.feed-note.cp-loss { border-left-color: var(--bad); color: var(--bad); font-weight: 700; font-style: normal; }
+.feed-note.cp-away { border-left-color: #5a5f76; }
+
 .feed-form { display: flex; gap: 0.4rem; }
 .feed-input { flex: 1; font-size: 0.95rem; padding: 0.45rem 0.6rem; }
 .feed-form .btn { align-self: stretch; }
@@ -449,6 +480,10 @@ button.clue-card:disabled { cursor: default; }
 /* A spent card (a used Second Chance) stays on the table, translucent and struck through. */
 .f7card.used { opacity: 0.5; text-decoration: line-through; }
 
+/* Same job and same shape as .f7sort: a bare button is a flex child of .phase-card and would
+   stretch into a full-width bar. */
+.cpsort { display: flex; justify-content: flex-end; margin-top: 0.5rem; }
+
 /* ---- Flip 7 round log ---- */
 /* ---- Confetti ---- */
 .confetti { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 50; }
@@ -488,3 +523,330 @@ button.clue-card:disabled { cursor: default; }
 }
 .f7standing.me { outline: 1px solid var(--accent); }
 
+/* ---- Cockroach Poker ---- */
+
+/* Each game gets its own accent; everything else is shared. A grubby yellow-green at hue 71.
+   Its nearest neighbour is Just One's amber at hue 37 — 34 degrees off, and separated further by
+   the green cast, which is what stops the two rooms feeling like the same room — and it is well
+   clear of Flip 7's cyan (195), of the shared --active violet (266) that means "somebody is on
+   the clock", and of --ok's mint (140), so a claim button can never be misread as "safe" or as
+   "your go". It carries 9.9:1 against --accent-text on a filled button, 9.9:1 as text on
+   --surface and 11:1 on --bg, so every place the app already paints with --accent stays legible
+   without a single override. */
+.room.cockroach-poker { --accent: #b7d43a; --accent-text: #16210a; }
+
+/* The back pattern. A face-down card has to look deliberately unreadable rather than merely
+   blank: a flat dark rectangle reads as a face that failed to render, and this is the one game
+   in the app where the difference between "hidden from you" and "broken" is the whole point. */
+.room.cockroach-poker { --cp-back: repeating-linear-gradient(45deg, #2b3145 0 6px, #232737 6px 12px); }
+
+/* One class per creature, setting a local --bug that the card, the claim button, the pile column
+   and the seat rail all paint themselves with. Additive and flat, so anything that names a
+   creature joins the agreement by taking one more class and nothing has to nest. */
+.bug-cockroach { --bug: var(--bug-cockroach); }
+.bug-bat { --bug: var(--bug-bat); }
+.bug-fly { --bug: var(--bug-fly); }
+.bug-rat { --bug: var(--bug-rat); }
+.bug-scorpion { --bug: var(--bug-scorpion); }
+.bug-spider { --bug: var(--bug-spider); }
+.bug-stinkbug { --bug: var(--bug-stinkbug); }
+.bug-toad { --bug: var(--bug-toad); }
+
+/* The deck's eight printed colours, and deliberately not tokens in :root beside the creatures.
+   Nothing outside a pip refers to them and no rule of this game can: the stylesheet's own shape
+   is saying what CockroachPokerRules says in its signatures. All eight clear 3.6:1 on
+   --surface-2, which a 0.45rem square needs to be seen at all. */
+.pip-amber { --pip: #d8a13a; }
+.pip-blue { --pip: #4f8fd6; }
+.pip-green { --pip: #4fa462; }
+.pip-grey { --pip: #8b91a6; }
+.pip-pink { --pip: #d97ba8; }
+.pip-purple { --pip: #9a7ad9; }
+.pip-red { --pip: #d4544f; }
+.pip-teal { --pip: #3fa8a0; }
+
+/* ---- Cockroach Poker: cards ---- */
+
+/* The creature rail down the left edge is 4px of --bug; the rest is the shared card chrome. The
+   word stays --text at 12:1 rather than taking the tint, because two of the eight tints would
+   fail as small text and a colour-blind player would be reading the word anyway. */
+.cpcard {
+  position: relative;
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  min-height: 2.2rem; padding: 0.3rem 0.75rem 0.3rem 0.5rem;
+  background: var(--surface-2); color: var(--text);
+  border: 1px solid #3a4260; border-left: 4px solid var(--bug, #3a4260);
+  border-radius: 8px; font-size: 0.85rem; font-weight: 600; white-space: nowrap;
+}
+
+/* A card in your hand is a real button; the UA's font and padding would otherwise win. */
+button.cpcard { font-family: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+button.cpcard:disabled { cursor: default; opacity: 0.5; }
+
+/* Face down: the pattern, no rail, no text, and a fixed size so a row of backs is a tidy stack
+   rather than a row of empty boxes that collapse to nothing. */
+.cpcard.back {
+  background: var(--cp-back);
+  border-color: #3a4260; border-left: 1px solid #3a4260;
+  min-width: 3.2rem; padding: 0.3rem 0.5rem;
+}
+
+/* Selection is an outline rather than a border swap, so the creature rail survives underneath. */
+.cpcard.sel { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.cpcard.small { min-height: 1.6rem; padding: 0.1rem 0.4rem 0.1rem 0.3rem; font-size: 0.72rem; border-left-width: 3px; }
+.cpcard.small.back { min-width: 1.5rem; }
+
+
+/* The printed colour, in the corner and small on purpose: it distinguishes the 64 cards and
+   decides nothing. The component's title attribute says so in words. */
+.cppip {
+  position: absolute; top: 2px; right: 2px;
+  width: 0.45rem; height: 0.45rem; border-radius: 2px;
+  background: var(--pip, var(--muted));
+}
+
+.cphand { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0 0.2rem; }
+
+/* ---- Cockroach Poker: the table ---- */
+
+.cptable { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.4rem; }
+
+.cpseat {
+  flex: 1 1 15rem; background: var(--surface); border: 1px solid #2a3047;
+  border-radius: var(--radius); padding: 0.6rem 0.75rem;
+}
+.cpseat.me { border-color: var(--accent); }
+/* Two different seats matter at once here — whoever leads, and whoever is holding the card — so
+   they get different forms as well as different hues: the leader a flat rim, the holder the
+   shared --active glow that means "the table is waiting on them" in Flip 7 too. */
+.cpseat.leader { border-color: var(--active); }
+.cpseat.holder { box-shadow: 0 0 0 2px var(--active), 0 0 14px -3px var(--active); }
+.cpseat.away { opacity: 0.6; }
+/* One short of a fatal set. Red rim, and a name for it that is not "the seat is broken". */
+.cpseat.danger { border-color: var(--bad); }
+/* Out of cards: not a loss yet, but the next card that lands here ends the game whichever way it
+   lands. A dashed rim rather than a second solid red one, so a seat that is both stays readable. */
+.cpseat.brink { border-style: dashed; border-color: var(--bad); }
+
+.cpseat-head { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+
+/* The hand, as a row of backs. The component caps how many it draws; the overflow is a backstop
+   for a head-to-head opening hand of 27. */
+.cpstack { display: flex; gap: 0.15rem; align-items: center; margin: 0.45rem 0 0.3rem; overflow: hidden; }
+
+/* Also used as a roster badge, so it has to read inside a .player pill as well as in a seat. */
+.cpcount { color: var(--muted); font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* ---- Cockroach Poker: piles ---- */
+
+.cppile { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+
+/* Six seats across, so a seat's pile is glyph and count with the creature's name dropped. Tighter
+   and smaller to match: the name is what made the column wide, and leaving the padding behind
+   would only move the crowding rather than fix it. */
+.cppile.compact { gap: 0.25rem; }
+.cppile.compact .cpset { padding: 0.15rem 0.4rem 0.15rem 0.3rem; font-size: 0.72rem; gap: 0.2rem; }
+
+/* One column per creature the player has taken. The count is the whole point of the widget, so
+   it is rendered as "3/4" rather than as three glyphs somebody has to count under pressure. */
+.cpset {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  padding: 0.2rem 0.5rem 0.2rem 0.35rem;
+  background: var(--surface-2); border: 1px solid #3a4260;
+  border-left: 4px solid var(--bug, #3a4260); border-radius: 8px;
+  font-size: 0.78rem;
+}
+.cpset.danger { border-color: var(--bad); border-left-color: var(--bad); color: #ffb9c1; }
+.cpset.dead { border-color: var(--bad); border-left-color: var(--bad); background: #3a1d27; color: #ffb9c1; }
+
+.cpsetcount { font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* The column a card has just been made to join. A pile is counts rather than cards by the time it
+   is drawn, so this is the nearest thing there is to the card itself arriving — and it is what
+   carries the eye from the strip, where it was turned over, to the seat where it now lives. The
+   accent rim is the state and it persists as long as the strip does; the pop is punctuation on
+   top of it and only motion-tolerant players get it. */
+.cpset.landed { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* ---- Cockroach Poker: the claim chain ---- */
+
+/* Required on screen for the whole round: who said what to whom is the only evidence anybody
+   has. It wraps rather than scrolls, because a chain can legitimately be five links long. */
+.cpchain {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem;
+  background: var(--surface); border: 1px solid #2a3047; border-radius: var(--radius);
+  padding: 0.5rem 0.75rem; font-size: 0.85rem;
+}
+
+.cplink { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--muted); }
+/* Retro-marked after the reveal. Colour is doubled by the component's ✓ and ✗ glyphs, so this
+   still reads for anyone who cannot tell the mint from the red. */
+.cplink.true { color: var(--ok); }
+.cplink.lie { color: var(--bad); }
+
+/* Whether the person making the claim had looked. Dimmed, because it qualifies the claim rather
+   than being one. */
+.cpsight { opacity: 0.75; font-size: 0.8rem; }
+
+/* ---- Cockroach Poker: the three decision panels ---- */
+
+/* The card in front of you and what somebody said it was. Centred and roomy: it is the only
+   thing on this screen worth looking at. */
+.cpflight { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; margin: 0.8rem 0; }
+
+/* What only you can see, after you committed to passing it on. Dashed rim in the room's accent,
+   because "this is yours alone" is a different kind of statement from "this is dangerous". */
+.cpsecret {
+  align-self: center; display: inline-flex; align-items: center; gap: 0.5rem;
+  border: 1px dashed var(--accent); border-radius: var(--radius);
+  padding: 0.6rem 0.9rem; margin: 0.6rem 0;
+}
+
+/* True / lie, equal weight and equal width. Neither is the safe answer and the layout must not
+   suggest one is. */
+.cpcall { display: flex; gap: 0.75rem; margin-top: 0.6rem; }
+.cpcall .btn { flex: 1; }
+
+/* Passing it on, one step down: a real choice, but not the one being asked. */
+.cpsecondary { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.7rem; }
+
+/* ---- Cockroach Poker: composing an offer ---- */
+
+.cpcompose { display: flex; flex-direction: column; gap: 0.7rem; margin-top: 0.6rem; }
+
+/* The eight, in a fixed grid. auto-fit rather than auto-fill so the row stays balanced, and the
+   order never changes: on a shared call, a button that moves is a tell. */
+/* Wide enough for the longest label — "Stink bug" — on one line. At 6.5rem it wrapped, which made
+   that one button taller than the seven beside it: a claim that looks different from the others is
+   exactly the tell this row is built to avoid. */
+.cpclaims { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.25rem, 1fr)); gap: 0.4rem; }
+
+.cpclaim {
+  display: flex; align-items: center; gap: 0.35rem; white-space: nowrap;
+  background: var(--surface-2); color: var(--text);
+  border: 1px solid #3a4160; border-left: 4px solid var(--bug, #3a4160);
+  border-radius: 10px; padding: 0.45rem 0.6rem;
+  font: inherit; font-size: 0.85rem; font-weight: 600; text-align: left; cursor: pointer;
+}
+.cpclaim:disabled { cursor: not-allowed; opacity: 0.45; }
+.cpclaim.sel { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* "Same as they said" — public information, and marking it removes the commonest tell, which is
+   the extra second somebody spends hunting for the button that repeats a claim. Never the truth:
+   nothing here ever marks the true creature, even where this client knows it. */
+.cpclaim.incoming { border-top-color: var(--muted); border-right-color: var(--muted); border-bottom-color: var(--muted); }
+
+/* Choosing whom to lie to is the game, so the targets get room to breathe and carry their danger
+   inline rather than in a tooltip. */
+.cptargets { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.5rem; }
+
+.cptarget {
+  display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;
+  background: var(--surface-2); color: var(--text);
+  border: 1px solid #3a4160; border-radius: 10px; padding: 0.5rem 0.7rem;
+  font: inherit; font-size: 0.9rem; font-weight: 600; text-align: left; cursor: pointer;
+}
+.cptarget:disabled { cursor: not-allowed; opacity: 0.45; }
+.cptarget.sel { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cptarget.danger { border-color: var(--bad); }
+/* Dimmed, never disabled. An away player is a legal target and the room plays their cards for
+   them; making absence a shield would make closing the laptop a winning move. */
+.cptarget.away { opacity: 0.65; }
+
+/* The offer read back in plain English, so nobody slides a rat to the wrong person. */
+.cppreview { color: var(--muted); font-size: 0.9rem; font-style: italic; }
+
+/* ---- Cockroach Poker: the reveal ---- */
+
+/* The strip persists until the next card resolves. Nothing about this moment is fleeting: the
+   card is face up in front of somebody from now on, and the feed keeps the permanent record. */
+.cpstrip {
+  display: flex; flex-direction: column; gap: 0.5rem;
+  background: var(--surface); border: 1px solid #2a3047; border-radius: var(--radius);
+  padding: 0.7rem 0.85rem;
+}
+
+.cpverdict { font-size: 1.05rem; font-weight: 700; }
+
+/* ---- Cockroach Poker: the end ---- */
+
+/* The headline is the event, not a verdict, and it is the loser's name in the loser's colour.
+   This is a game about losing funnily; a mint "winner" banner would be the wrong sentence. */
+.cploser { font-size: 1.6rem; font-weight: 800; color: var(--bad); }
+
+.cpwinners { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0; }
+
+/* Statistics, fenced. The rulebook gives no score and this app is not about to invent one, so
+   these collapse shut and say as much in their summary. */
+.cpstats { color: var(--muted); font-size: 0.85rem; }
+.cpstats summary { cursor: pointer; }
+
+/* Every remaining hand, and the ten set aside head to head. Free once the game is over, and in a
+   bluffing game it is worth more than anywhere else in this app: it shows the server did not cheat. */
+.cpreveal { margin-top: 0.5rem; font-size: 0.85rem; }
+.cpreveal summary { cursor: pointer; color: var(--muted); }
+
+/* An aside in the lobby — who is watching this one, and the head-to-head rule. */
+.cpnote { color: var(--muted); font-size: 0.85rem; border-left: 2px solid #3a4160; padding-left: 0.6rem; }
+
+/* Somebody else is deciding. Quiet, because there is nothing for you to do about it. */
+.cpwait { color: var(--muted); font-style: italic; }
+
+/* ---- Cockroach Poker: motion ---- */
+
+/* The reveal is an animation, not a phase: no server state, no interstitial, and every circuit
+   renders the same beat at the same moment because they all re-render from the same resolution. */
+@media (prefers-reduced-motion: no-preference) {
+  .cpcard.flipping { animation: cp-flip 550ms ease-in-out 1; }
+  /* Landed first, danger second, so that when a card lands and makes the pile fatal the pulse
+     wins the one animation slot they share. "One more and they're out" is the louder sentence,
+     and it is the one that has to still be saying itself a minute from now. */
+  .cpset.landed { animation: cp-land 400ms cubic-bezier(0.34, 1.3, 0.64, 1) 1; }
+  .cpset.danger { animation: cp-danger-pulse 2.2s ease-in-out infinite; }
+
+  /* A whole half-turn, with the face swapped in at the midpoint. Deliberately not
+     backface-visibility: hiding the back would waste the first half of the turn on an invisible
+     element, and it is the back's pattern rotating away that makes this read as a card turning
+     over rather than as a box spinning. */
+  @keyframes cp-flip {
+    0% { transform: perspective(600px) rotateY(180deg); background: var(--cp-back); color: transparent; }
+    49% { background: var(--cp-back); color: transparent; }
+    50% { background: var(--surface-2); color: var(--text); }
+    100% { transform: perspective(600px) rotateY(0deg); background: var(--surface-2); color: var(--text); }
+  }
+
+  /* The card arriving in a pile: overshoot, settle. Short, because it fires on every resolution
+     and a round can be one click long. */
+  @keyframes cp-land {
+    0% { transform: scale(1.3); }
+    60% { transform: scale(0.97); }
+    100% { transform: scale(1); }
+  }
+
+  /* One more and they are out. A breathe rather than a flash — the danger lasts until somebody
+     resolves it, so this has to be liveable with for minutes. */
+  @keyframes cp-danger-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 var(--bad); }
+    50% { box-shadow: 0 0 7px -1px var(--bad); }
+  }
+}
+
+/* Motion-averse players get the reveal as a cross-fade, which is the one degradation that still
+   marks the beat without moving anything. The land and the pulse get no fallback at all and want
+   none: the accent rim on .cpset.landed and the red rim on .cpset.danger are already the state,
+   and the animations above were only ever punctuation on top of them. */
+@media (prefers-reduced-motion: reduce) {
+  .cpcard.flipping { animation: cp-reveal-fade 220ms ease-out 1; }
+  @keyframes cp-reveal-fade {
+    0% { opacity: 0; }
+    100% { opacity: 1; }
+  }
+}
+
+@media (max-width: 480px) {
+  /* A phone shows one target per row: the danger note rides along inside the button and wrapping
+     it mid-name would be worse than a taller list. */
+  .cptargets { grid-template-columns: 1fr; }
+  .cpcard { min-height: 2rem; padding: 0.25rem 0.5rem 0.25rem 0.4rem; font-size: 0.78rem; }
+  .cpcard.back { min-width: 2.6rem; }
+}

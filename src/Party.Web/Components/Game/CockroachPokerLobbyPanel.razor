@@ -1,0 +1,105 @@
+@using Party.CockroachPoker
+
+@* Before the deal, and the last screen where anybody can be told anything for free. Three things
+   have to land here or the first round is spent working them out: what the game is, that a seat
+   is a seat and a chair behind it is not, and — at two players — that this is a different game
+   from the one the six-handed rules describe. *@
+
+<div class="phase-card">
+    <h2>Lobby</h2>
+    <p>Share the room code (or the copied link) with everyone on your call.</p>
+
+    <p class="hint">
+        Slide a card face down to somebody and say what it is. They call it — <strong>true</strong>
+        or <strong>a lie</strong> — and whoever got it wrong keeps the card face up in front of
+        them. Or they can commit to passing it on, look at it (or not), and say something of their
+        own to the next person. Collect @CockroachPokerRules.StandardThreshold of one creature, or
+        run out of cards to give away, and you lose.
+    </p>
+
+    @* Two players is a different printed game, not a smaller version of this one, and both
+       differences are things a player has to know before the deal rather than after it. It says
+       "not four" out loud because the paragraph directly above it has just said four: a rule
+       that only contradicts an earlier sentence is a rule half the table will miss. *@
+    @if (Seated == 2)
+    {
+        <p class="hint">
+            Head to head: @CockroachPokerDeck.HeadToHeadRemoval cards go out of the game unseen —
+            so neither of you can count the deck perfectly — and it takes
+            <strong>@CockroachPokerRules.HeadToHeadThreshold</strong> of a creature to lose, not
+            @CockroachPokerRules.StandardThreshold.
+        </p>
+    }
+
+    @* Seats are hard at six. Anyone past that is in the room, in the chat and watching, and
+       saying so by name is the difference between "we're waiting for Dave" and Dave wondering
+       why the game started without them. *@
+    @if (View.Players.Count > CockroachPokerRoom.MaxPlayers && Watching.Count > 0)
+    {
+        <p class="cpnote">
+            Cockroach Poker seats @CockroachPokerRoom.MaxPlayers —
+            @Sentence(Watching) @(Watching.Count == 1 ? "is" : "are") watching this one.
+        </p>
+    }
+
+    @if (View.HasHostPowers)
+    {
+        <div class="timer-option">
+            <span class="timer-option-label">Decision timer</span>
+            @foreach (var seconds in TimerChoices)
+            {
+                <button class="btn tiny @(View.DecisionTimerSeconds == seconds ? "primary" : "ghost")"
+                        @onclick="() => Act(r => r.SetDecisionTimer(View.MyId, seconds))">
+                    @(seconds == 0 ? "off" : $"{seconds}s")
+                </button>
+            }
+        </div>
+        @* Off by default, and the reason is worth saying out loud: somebody who is away is played
+           for instantly, so the only thing a clock can hurry is a person who is actually there,
+           thinking about whether to call you a liar. *@
+        <p class="hint">
+            @(View.DecisionTimerSeconds == 0
+                ? "No clock — bluffing takes as long as it takes. Anyone who's away is played for straight away."
+                : $"Every decision auto-plays after {View.DecisionTimerSeconds}s, with a coin flip rather than a guess.")
+        </p>
+
+        <button class="btn primary big" disabled="@(Seated < CockroachPokerRoom.MinPlayers)"
+                @onclick="() => Act(r => r.StartGame(View.MyId))">
+            Start game
+        </button>
+        @if (Seated < CockroachPokerRoom.MinPlayers)
+        {
+            <p class="hint">
+                You need at least @CockroachPokerRoom.MinPlayers players
+                (@(CockroachPokerRoom.MinPlayers - Seated) more to go).
+            </p>
+        }
+    }
+    else
+    {
+        <p class="hint">Waiting for @(View.HostName ?? "the host") to start the game…</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public required CockroachPokerView View { get; set; }
+    [Parameter, EditorRequired] public required Action<Action<CockroachPokerRoom>> Act { get; set; }
+
+    /// <summary>Whoever will actually be dealt in. The room seats the first six and the rest watch.</summary>
+    private int Seated => View.Players.Count(p => !p.IsSpectator);
+
+    private IReadOnlyList<string> Watching => [.. View.Players.Where(p => p.IsSpectator).Select(p => p.Name)];
+
+    // The same four the other games offer. Anything under 15 is not a decision, it is a reflex,
+    // and this game asks people to read a face they cannot see.
+    private static readonly int[] TimerChoices = [0, 15, 30, 45];
+
+    // "Dave", "Dave and Erin", "Dave, Erin and Fay" — worth the six lines, because the list is
+    // people's names and "Dave, Erin, " reads as though the app lost one of them.
+    private static string Sentence(IReadOnlyList<string> names) => names.Count switch
+    {
+        0 => "",
+        1 => names[0],
+        _ => $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}",
+    };
+}

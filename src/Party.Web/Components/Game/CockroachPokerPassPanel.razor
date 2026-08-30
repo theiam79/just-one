@@ -1,0 +1,137 @@
+@using Party.CockroachPoker
+
+@* After the commitment, and only after it. Reaching this screen means the holder has already given
+   up the right to call — the room moved to Passing and Call is unreachable from there — which is
+   what earns them the look. A holder who could look and then decide whether to call would never
+   call wrong.
+
+   THE TWO CHOICES LIVE IN TWO FIELDS ON THIS COMPONENT AND MUST NEVER GO THROUGH Act. Act calls
+   Handle.Mutate: it takes the room lock and raises Changed for every circuit in the room, so
+   routing "I've clicked Carol" through it would re-render the whole table to record a choice that
+   is nobody else's business — and a half-made hand-off sitting in room state would be visible to
+   the people it is about. HandOn takes the target and the claim together for the same reason.
+
+   Everyone else gets this screen too, as a line and a card back. It is the tensest moment in the
+   game and it costs nothing to render. *@
+
+@if (View.InFlight is { } flight)
+{
+    @if (View.IAmHolder)
+    {
+        @* Gated on being the holder rather than merely on having a peek: the offerer knows what it
+           is as well, but their screen has no decision on it and their knowledge is already
+           written into their own link in the chain. *@
+        @if (View.MyPeek is { } creature)
+        {
+            <div class="cpsecret">
+                <span aria-hidden="true">@CockroachPokerCard.Glyph(creature)</span>
+                <strong>@Creatures.Title(creature)</strong>
+                <span class="hint">only you can see this</span>
+            </div>
+        }
+        else
+        {
+            @* You chose this, and it is worth a card back rather than a sentence on its own: what
+               you are about to claim, you can truthfully say you know nothing about. *@
+            <div class="cpflight">
+                <span class="cpcard back" title="You passed without looking, so nobody knows what this is — including you."></span>
+                <p class="hint">You didn't look.</p>
+            </div>
+        }
+
+        <h2>Who gets it?</h2>
+
+        <div class="cpcompose">
+            <CockroachPokerTargetRow Targets="View.MyTargets" Selected="_targetId" OnSelect="PickTarget"
+                                     Threshold="View.SetThreshold" />
+
+            <p class="hint">And what do you call it?</p>
+            @* The claim you were handed is marked, and nothing else is. It was said out loud to the
+               whole table, so repeating it costs you exactly as long as naming anything else —
+               which is the point, because repeating it is the commonest move in the game. *@
+            <CockroachPokerClaimRow Selected="_claim" Incoming="flight.Claim" OnPick="PickClaim" />
+
+            <p class="cppreview">@Preview</p>
+
+            <button class="btn primary big" disabled="@(!Ready)" @onclick="Send">Slide it on</button>
+        </div>
+    }
+    else
+    {
+        <div class="cpflight">
+            <h2>@Waiting</h2>
+            <span class="cpcard back" title="Still face down — it hasn't been turned over."></span>
+        </div>
+        <p class="cpwait">Nothing happens until they pass it on.</p>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public required CockroachPokerView View { get; set; }
+    [Parameter, EditorRequired] public required Action<Action<CockroachPokerRoom>> Act { get; set; }
+
+    // Local, and local is the point — see the note at the top of this file.
+    private Guid? _targetId;
+    private Creature? _claim;
+
+    /// <summary>How long the chain was when the two fields above were chosen.</summary>
+    /// <remarks>
+    /// The chain grows by exactly one link per hand-off, so it identifies this decision more
+    /// precisely than the round number does: a card can be passed several times inside one round,
+    /// and a claim picked for one hand-off must not still be sitting there for the next.
+    /// </remarks>
+    private int _link = -1;
+
+    protected override void OnParametersSet()
+    {
+        var link = View.InFlight?.Chain.Count ?? -1;
+        if (_link != link)
+        {
+            _link = link;
+            _targetId = null;
+            _claim = null;
+        }
+
+        // Whoever the view has stopped offering can't be handed the card anyway, and a highlight
+        // left on them would be a promise this screen can't keep.
+        if (_targetId is { } target && !View.MyTargets.Any(p => p.Id == target))
+        {
+            _targetId = null;
+        }
+    }
+
+    private void PickTarget(Guid id) => _targetId = id;
+
+    private void PickClaim(Creature creature) => _claim = creature;
+
+    private bool Ready => _targetId is not null && _claim is not null;
+
+    /// <summary>
+    /// What is about to be said, in the words it will be said in — and never a word about whether
+    /// it is true, even here, where this client does know.
+    /// </summary>
+    private string Preview =>
+        _targetId is null ? "Pick who gets it next."
+        : _claim is null ? "Now say what it is."
+        : $"Tell {View.NameOf(_targetId.Value)} this is {Creatures.WithArticle(_claim.Value)}.";
+
+    /// <summary>
+    /// Whether they looked is public — peeking is visible across a table — so this says which it
+    /// was rather than assuming. "Looking at it" over a blind pass would be a lie the table can
+    /// already see through.
+    /// </summary>
+    private string Waiting => View.Seat(View.InFlight!.HolderId) is { HasSeenIt: true }
+        ? $"{View.NameOf(View.InFlight!.HolderId)} is looking at it…"
+        : $"{View.NameOf(View.InFlight!.HolderId)} didn't look, and is picking who gets it…";
+
+    // The first and only call to Act on this screen, with both parts at once.
+    private void Send()
+    {
+        if (_targetId is not { } target || _claim is not { } claim)
+        {
+            return;
+        }
+
+        Act(r => r.HandOn(View.MyId, target, claim));
+    }
+}

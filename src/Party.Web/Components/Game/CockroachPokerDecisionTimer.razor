@@ -1,0 +1,44 @@
+@using Party.CockroachPoker
+
+@* The decision clock. Shows only when a decision is on the clock (Countdown renders nothing for
+   a null deadline). When it runs out, the player being waited on reports their own expiry; the
+   room checks both who and which deadline and ignores anything stale or early, so no other
+   circuit needs to — and a spectator's clock, or the clock of somebody watching a decision that
+   is not theirs, can never end it.
+
+   What happens on a timeout is worth saying out loud on the face of the clock: the table plays
+   the decision at random rather than waiting, so a player who looks away has still moved. *@
+
+<Countdown Deadline="View.DecisionDeadline" OnExpired="Expired">
+    <div class="turn-timer @(context <= TimeSpan.Zero ? "up" : "")">
+        <span class="timer-icon" aria-hidden="true">⏱</span>
+        @if (context <= TimeSpan.Zero)
+        {
+            <span class="timer-clock">@(View.IAmWaitedOn ? "time's up — the table decides" : "time's up")</span>
+        }
+        else
+        {
+            <span class="timer-clock">@Seconds(context)s</span>
+            <span class="timer-who">@(View.IAmWaitedOn ? "your decision" : $"{WaitingName} is deciding")</span>
+        }
+    </div>
+</Countdown>
+
+@code {
+    [Parameter, EditorRequired] public required CockroachPokerView View { get; set; }
+    [Parameter, EditorRequired] public required Action<Action<CockroachPokerRoom>> Act { get; set; }
+
+    private string WaitingName => View.WaitingOnId is { } id ? View.NameOf(id) : "Someone";
+
+    private static int Seconds(TimeSpan left) => Math.Max(0, (int)Math.Ceiling(left.TotalSeconds));
+
+    private void Expired()
+    {
+        // Only the player on the clock reports it, and only with the deadline they saw — the room
+        // checks both, so an early or stale call can't take somebody's decision away from them.
+        if (View.IAmWaitedOn && View.WaitingOnId is { } id && View.DecisionDeadline is { } deadline)
+        {
+            Act(r => r.DecisionTimeUp(id, deadline));
+        }
+    }
+}

@@ -1,0 +1,154 @@
+@using Party.CockroachPoker
+
+@* The graveyard: what everyone has taken, how much they still have to give, and where the card
+   is right now. It is the whole of the public state, and in a game where almost nothing is
+   public that makes it the board rather than a decoration.
+
+   Everything here is knowledge anybody would have at a real table. A hand is a row of card backs
+   and a number, because you can count somebody's cards across a table but not read them; a pile
+   is face up because it is face up; whether somebody has already held this card is visible
+   because you watched them hold it. Nothing on this component is fed by MyHand or MyPeek, and
+   there is no seat here it could be fed into: a CockroachPokerPlayerView has no hand on it.
+
+   In-game players only. A spectator has no cards, no pile and no seat — the roster below the
+   stage is where they exist. *@
+
+<div class="cptable">
+    @foreach (var p in View.InGame)
+    {
+        <div class="cpseat @SeatClass(p)">
+            <div class="cpseat-head">
+                <span class="dot @(p.IsConnected ? "on" : "off")" title="@(p.IsConnected ? "connected" : "away — the table plays their cards for them")"></span>
+                <span class="player-name">@p.Name</span>
+                @if (p.Id == View.MyId)
+                {
+                    <span class="you" title="This is you">you</span>
+                }
+                @if (p.IsHost)
+                {
+                    <span class="badge" title="Host">★</span>
+                }
+
+                @* Holding it beats leading: the lead is whose round it is, and the card is what
+                   everyone is actually looking at. They are never the same seat mid-round.
+
+                   These are the same four badges the roster carries below the stage, in the same
+                   words: one player wearing two spellings of "seen it" on one screen reads as two
+                   different facts about them. *@
+                @if (p.IsHolder)
+                {
+                    <span class="badge turn" title="The card is face down in front of them">has it</span>
+                }
+                else if (p.IsLeader)
+                {
+                    <span class="badge" title="They lead this round">leads</span>
+                }
+
+                @if (p.HasHeldIt && !p.IsHolder)
+                {
+                    <span class="badge soft" title="They've held this card, so it can't be passed to them again">seen it</span>
+                }
+                @if (p.IsBenched)
+                {
+                    <span class="badge soft" title="Away long enough to be sat out. Still in the game, still holding cards — the table plays them">sitting out</span>
+                }
+            </div>
+
+            @* The card in flight lives in front of whoever is holding it, exactly as it does on a
+               table, and it is drawn as a back on every screen including the holder's own. A
+               holder who could read it would simply never call wrong. *@
+            @if (p.IsHolder)
+            {
+                <div class="cpstack">
+                    <span class="cpcard small back" title="@($"Face down in front of {p.Name}")"></span>
+                    <span class="cpcount">in flight</span>
+                </div>
+            }
+
+            <div class="cpstack" title="@HandTitle(p)">
+                @for (var i = 0; i < Math.Min(p.HandCount, MaxBacks); i++)
+                {
+                    <span class="cpcard small back"></span>
+                }
+                <span class="cpcount">@p.HandCount</span>
+            </div>
+
+            @* Compact: eight creature names would not fit six seats across, and the count against
+               the threshold is the part that decides anything. The pile draws nothing at all when
+               it is empty, which is why the empty case is said here — only this component knows
+               whose empty pile it is. *@
+            @if (p.Piles.Count > 0)
+            {
+                <CockroachPokerPile Piles="p.Piles" Threshold="View.SetThreshold" Compact="true"
+                                    Landed="@Landed(p)" />
+            }
+            else
+            {
+                <span class="hint">nothing yet</span>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public required CockroachPokerView View { get; set; }
+
+    // A head-to-head opening hand is 27 cards. Past a dozen backs the row has stopped being
+    // countable anyway and the number beside it is doing the work, so it caps and the number
+    // stays exact.
+    private const int MaxBacks = 12;
+
+    // The end of the reveal: the strip turns the card over, and the column it just grew is marked
+    // here so the eye can follow it across. Read off the resolution, which is public from the
+    // instant it exists, and it stays marked until the next card resolves — the same lifetime as
+    // the strip above it, because they are two halves of one sentence.
+    private Creature? Landed(CockroachPokerPlayerView p) =>
+        View.LastResolution is { } result && result.TakerId == p.Id ? result.Card.Creature : null;
+
+    private string HandTitle(CockroachPokerPlayerView p) => p.HandCount switch
+    {
+        0 => $"{p.Name} has nothing left to lead with — any card that lands here ends the game",
+        1 => $"{p.Name} has one card left in hand",
+        _ => $"{p.Name} has {p.HandCount} cards in hand",
+    };
+
+    // Four states can be true of one seat at once — it can be mine, the leader's, one short of a
+    // fatal set and out of cards — so they are additive classes rather than a single winner, and
+    // the stylesheet gives danger and the brink different rim styles so a seat that is both is
+    // still readable.
+    private string SeatClass(CockroachPokerPlayerView p)
+    {
+        var classes = new List<string>();
+        if (p.Id == View.MyId)
+        {
+            classes.Add("me");
+        }
+
+        if (p.IsLeader)
+        {
+            classes.Add("leader");
+        }
+
+        if (p.IsHolder)
+        {
+            classes.Add("holder");
+        }
+
+        if (!p.IsConnected)
+        {
+            classes.Add("away");
+        }
+
+        if (p.InDanger)
+        {
+            classes.Add("danger");
+        }
+
+        if (p.OutOfCards)
+        {
+            classes.Add("brink");
+        }
+
+        return string.Join(' ', classes);
+    }
+}

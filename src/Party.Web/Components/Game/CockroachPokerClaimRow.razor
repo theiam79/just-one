@@ -1,0 +1,61 @@
+@using Party.CockroachPoker
+
+@* The eight creatures as buttons: always in Creatures.All order, always laid out identically,
+   and never marking the true one.
+
+   That last rule is the whole reason this is a component rather than eight buttons written into
+   each panel. In Passing the client legitimately knows what the card is — the player looked at
+   it — so this row could put a tick on the truth and save them reading eight words. It must not.
+   Highlighting the truth makes telling it one tap and lying two, and over a shared call that
+   difference is audible: everybody can hear how long you took, and the hunt for a button is a
+   tempo tell about a decision that is supposed to cost the same either way. For the same reason
+   the order is Creatures.All every single time — never re-sorted by what is in your hand, by
+   what has been claimed already, or by anything else that differs between the two of you.
+
+   Which is why this component is not given the card. There is no Actual parameter and no Card
+   parameter, so a future edit cannot mark the truth even if it decides it wants to.
+
+   The incoming claim is a different matter, and is marked. It was said out loud, the whole table
+   already has it, and repeating it is the commonest move in the game — so the extra second spent
+   hunting for "the one Bob just said" is a tell about nothing at all. *@
+
+<div class="cpclaims">
+    @foreach (var creature in Creatures.All)
+    {
+        <button type="button"
+                class="cpclaim @CockroachPokerCard.Tint(creature) @(Selected == creature ? "sel" : "") @(Incoming == creature ? "incoming" : "")"
+                disabled="@Disabled"
+                title="@TitleFor(creature)"
+                @onclick="() => OnPick.InvokeAsync(creature)">
+            <span aria-hidden="true">@CockroachPokerCard.Glyph(creature)</span>
+            @Creatures.Title(creature)
+        </button>
+    }
+</div>
+
+@code {
+    /// <summary>What this player has picked so far. Their own choice, so marking it gives nothing away.</summary>
+    [Parameter] public Creature? Selected { get; set; }
+
+    /// <summary>
+    /// The claim that was made to the holder, where the screen is answering one.
+    /// </summary>
+    /// <remarks>
+    /// Safe to mark, and worth marking: the incoming claim is public — it was spoken to the whole
+    /// table — so a player repeating it can do so as fast as a player naming anything else.
+    /// </remarks>
+    [Parameter] public Creature? Incoming { get; set; }
+
+    [Parameter] public EventCallback<Creature> OnPick { get; set; }
+
+    /// <summary>
+    /// Shown but not answerable — the offer is half-composed, or the room is not asking this
+    /// player. The row is still rendered whole: eight buttons that appear as a set is the same
+    /// picture everyone else is looking at.
+    /// </summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    // Null for seven of the eight, so the tooltip only ever says something the label doesn't.
+    private string? TitleFor(Creature creature) =>
+        Incoming == creature ? $"{Creatures.Title(creature)} — the same claim you were handed" : null;
+}

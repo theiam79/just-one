@@ -1,0 +1,87 @@
+@using Party.CockroachPoker
+@* Three games have a Card; this file means Cockroach Poker's. *@
+@using Card = Party.CockroachPoker.Card
+
+@* Your own fan. The list handed in is always the viewer's own hand — it is the only list of
+   anybody's cards on the whole view record, and the room has no accessor that could produce a
+   second one — so this component never has to ask whose cards it is holding.
+
+   A card you can pick is a real <button class="cpcard">, not a card component wrapped in a
+   button: the interactive element has to *be* the card, or the browser's own button chrome draws
+   a box around every one of them. That makes this the one place in the game where a card face is
+   written a second time, so the halves that carry meaning — the creature's glyph and its tint —
+   come from CockroachPokerCard's own statics and cannot drift away from it.
+
+   A hand with no OnSelect is read-only and renders the shared component instead, at full
+   strength rather than as a row of disabled buttons: you keep your hand on screen while you are
+   deciding whether to call somebody a liar, and greyed-out cards would read as "not yours any
+   more" at exactly the wrong moment. *@
+
+@foreach (var row in Rows())
+{
+    <div class="cphand">
+        @foreach (var card in row)
+        {
+            @if (OnSelect.HasDelegate)
+            {
+                <button @key="card" type="button"
+                        class="cpcard @CockroachPokerCard.Tint(card.Creature) @(SelectedId == card.Id ? "sel" : "")"
+                        title="@($"{Creatures.Title(card.Creature)} — the {card.Colour.ToString().ToLowerInvariant()} one")"
+                        @onclick="() => OnSelect.InvokeAsync(card)">
+                    <span aria-hidden="true">@CockroachPokerCard.Glyph(card.Creature)</span>
+                    @Creatures.Title(card.Creature)
+                    @* Same pip and same disclaimer as the card component draws, off the same statics:
+                       a hand is exactly where somebody would start counting colours. *@
+                    <span class="cppip @CockroachPokerCard.Pip(card.Colour)"
+                          title="@CockroachPokerCard.PipTitle(card.Colour)"></span>
+                </button>
+            }
+            else
+            {
+                <CockroachPokerCard @key="card" Card="card" Selected="@(SelectedId == card.Id)" />
+            }
+        }
+    </div>
+}
+
+@code {
+    /// <summary>The viewer's hand, in the order it should read.</summary>
+    [Parameter, EditorRequired] public required IReadOnlyList<Card> Cards { get; set; }
+
+    /// <summary>The card picked out to be offered, if any. By id: a hand can hold five rats.</summary>
+    [Parameter] public int? SelectedId { get; set; }
+
+    /// <summary>
+    /// What to do with a card the player picks. Left unset the hand is read-only — which is most
+    /// of the game, since you can see your cards on every screen and can only play one on yours.
+    /// </summary>
+    [Parameter] public EventCallback<Card> OnSelect { get; set; }
+
+    /// <summary>
+    /// Break the fan into one row per creature. A personal display preference, held by the stage
+    /// so it survives each round's teardown, and worth having: what you are looking for in this
+    /// game is three of something, and the answer is much easier to see in rows.
+    /// </summary>
+    [Parameter] public bool GroupByCreature { get; set; }
+
+    // An empty hand renders as nothing at all rather than as an empty frame. It is a real and
+    // very loud state — a leader with nothing left has lost — but only the caller knows whose
+    // hand this is and what to say about it, exactly as with the pile widget.
+    private IReadOnlyList<IReadOnlyList<Card>> Rows()
+    {
+        if (Cards.Count == 0)
+        {
+            return [];
+        }
+
+        // Ungrouped is the order handed in, untouched. This component never re-sorts a hand: the
+        // view sorts it once, on purpose, so that the card you were about to play is still where
+        // you last saw it after somebody else's round.
+        if (!GroupByCreature)
+        {
+            return [Cards];
+        }
+
+        return [.. Cards.GroupBy(c => c.Creature).Select(g => (IReadOnlyList<Card>)g.ToList())];
+    }
+}

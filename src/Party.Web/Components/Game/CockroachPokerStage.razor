@@ -1,0 +1,146 @@
+@using Party.CockroachPoker
+@inherits RoomStage<CockroachPokerRoom>
+
+@if (RoomClosed)
+{
+    <RoomNotice Heading="Room closed" Detail="@ClosedDetail" />
+}
+@* Joining was refused — a full room, most likely. Say so, and offer a way out. *@
+else if (_view is null && Error is not null)
+{
+    <RoomNotice Heading="Can't join this room" Detail="@Error" />
+}
+else if (_view is null)
+{
+    <div class="center-note">Joining…</div>
+}
+else
+{
+    <div class="room cockroach-poker">
+        <RoomChrome Code="@_view.Code" CanClose="@_view.HasHostPowers" OnClose="CloseRoom">
+            <Logo>Cockroach <span class="accent">Poker</span></Logo>
+        </RoomChrome>
+
+        @if (Error is not null)
+        {
+            <div class="banner error" @onclick="DismissError">@Error <span class="dismiss">✕</span></div>
+        }
+
+        @* Three numbers, and the middle one is the game: how close the pile in front of you is to
+           the one that ends it. There is no score to show, because there is no score. *@
+        @if (_view.Phase is not CockroachPokerPhase.Lobby)
+        {
+            <div class="score-bar">
+                <div class="stat"><span class="stat-value">@(_view.Me?.HandCount ?? 0)</span><span class="stat-label">cards in hand</span></div>
+                <div class="stat"><span class="stat-value">@($"{_view.Me?.Biggest ?? 0}/{_view.SetThreshold}")</span><span class="stat-label">your worst pile</span></div>
+                <div class="stat"><span class="stat-value">@_view.RoundNumber</span><span class="stat-label">round</span></div>
+            </div>
+        }
+
+        @if (_view.Phase is CockroachPokerPhase.Offering or CockroachPokerPhase.Responding or CockroachPokerPhase.Passing)
+        {
+            <CockroachPokerDecisionTimer View="_view" Act="Act" />
+        }
+
+        <section class="stage">
+            @switch (_view.Phase)
+            {
+                case CockroachPokerPhase.Lobby:
+                    <CockroachPokerLobbyPanel View="_view" Act="Act" />
+                    break;
+                case CockroachPokerPhase.Offering:
+                case CockroachPokerPhase.Responding:
+                case CockroachPokerPhase.Passing:
+                    <CockroachPokerTurnPanel View="_view" Act="Act"
+                                             GroupHand="_groupHandByCreature"
+                                             OnToggleGroup="() => _groupHandByCreature = !_groupHandByCreature" />
+                    break;
+                case CockroachPokerPhase.GameOver:
+                    <CockroachPokerResultPanel View="_view" Act="Act" OnSwitchGame="SwitchGame" />
+                    break;
+            }
+        </section>
+
+        @* Both live in every phase after the lobby: the chain is what the round is, and the strip
+           is the reveal. Unlike Flip 7 there is no round teardown to hide behind — the piles never
+           reset, so the last resolution stays on screen until the next one replaces it. *@
+        @if (_view.InFlight is not null)
+        {
+            <CockroachPokerChain View="_view" />
+        }
+
+        @if (_view.LastResolution is not null)
+        {
+            <CockroachPokerResultStrip View="_view" />
+        }
+
+        @* The graveyard: whose pile is nearly a set, and who has run out of cards to hide behind.
+           Public at a real table, so it is public here, and it is the whole of the information the
+           game is played on. *@
+        @if (_view.Phase is not CockroachPokerPhase.Lobby)
+        {
+            <CockroachPokerTable View="_view" />
+        }
+
+        @* Every phase, not just the lobby: sitting out an away player is a mid-game control,
+           and a mid-game joiner has to be able to see that they are watching. *@
+        <PlayerList Seats="@_view.Roster" MyId="@_view.MyId" HasHostPowers="@_view.HasHostPowers"
+                    OnBench="@(id => Act(r => r.BenchPlayer(_view.MyId, id)))">
+            <Badges Context="seat">
+                @{ var p = _view.Seat(seat.Id); }
+                @if (p is not null && _view.Phase is not CockroachPokerPhase.Lobby && p.IsInGame)
+                {
+                    @if (p.IsHolder)
+                    {
+                        <span class="badge turn" title="The card is face down in front of them">has it</span>
+                    }
+                    else if (p.IsLeader)
+                    {
+                        <span class="badge" title="They lead this round">leads</span>
+                    }
+                    @if (p.HasHeldIt && !p.IsHolder)
+                    {
+                        <span class="badge soft" title="They've held this card, so it can't be passed to them again">seen it</span>
+                    }
+                    @if (p.InDanger)
+                    {
+                        <span class="badge bad" title="One more of that creature and they're out">@p.Biggest/@_view.SetThreshold</span>
+                    }
+                    @if (p.OutOfCards)
+                    {
+                        <span class="badge bad" title="Any card that lands here ends the game">no cards</span>
+                    }
+                    @* PlayerList already says "sitting out" for a benched player, which on its own
+                       reads as "gone". The tooltip is where it is put right — but only for the
+                       people it is true of: telling somebody sitting at their keyboard that the
+                       table is playing their cards would be the same mistake the other way round. *@
+                    <span class="cpcount" title="@(p.IsConnected && !p.IsBenched
+                                                  ? "Cards in hand"
+                                                  : "Cards in hand — the table plays them while they're away")">@p.HandCount</span>
+                }
+            </Badges>
+        </PlayerList>
+
+        <RoomFeed Feed="Feed" MyId="PlayerId" OnSend="PostChat" />
+    </div>
+}
+
+@code {
+    private CockroachPokerView? _view;
+
+    // Held here, not on the turn panel, so the choice survives each round's teardown.
+    private bool _groupHandByCreature = true;
+
+    protected override void JoinRoom(CockroachPokerRoom room, Guid playerId, string name)
+    {
+        room.Join(playerId, name);
+        room.PlayerConnected(playerId);
+    }
+
+    protected override void LeaveRoom(CockroachPokerRoom room, Guid playerId) => room.PlayerDisconnected(playerId);
+
+    protected override void BuildView(RoomHandle<CockroachPokerRoom> handle, Guid playerId) =>
+        _view = handle.Read(r => CockroachPokerView.Build(r, playerId));
+
+    protected override void ClearView() => _view = null;
+}

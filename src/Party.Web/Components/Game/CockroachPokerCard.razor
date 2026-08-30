@@ -1,0 +1,75 @@
+@using Party.CockroachPoker
+@* Three games have a Card; this file means Cockroach Poker's. *@
+@using Card = Party.CockroachPoker.Card
+
+@* One card, always face up. There is no FaceDown parameter and there never will be: a boolean
+   like that gets passed the wrong way round exactly once, and in this game one wrong render is
+   the whole match. The three screens that need a face-down card — the responder's screen, the
+   passer's screen, and the fan of backs on the table — write a plain
+   <span class="cpcard back"> inline instead. That span cannot be handed a Card, so it cannot
+   leak one; this component cannot be handed a "hide it" flag, so it cannot be told to lie.
+
+   The creature is the rules-bearing half and reads as glyph plus word. The colour is decoration:
+   it only makes the 64 cards distinct, so it gets a pip in the corner whose tooltip says as much
+   before anyone starts counting reds. *@
+
+<span class="cpcard @Tint(Card.Creature) @(Selected ? "sel" : "")">
+    <span aria-hidden="true">@Glyph(Card.Creature)</span>
+    @Creatures.Title(Card.Creature)
+    <span class="cppip @Pip(Card.Colour)" title="@PipTitle(Card.Colour)"></span>
+</span>
+
+@code {
+    [Parameter, EditorRequired] public required Card Card { get; set; }
+
+    /// <summary>
+    /// Picked out of the viewer's own hand, ready to be offered. The only flag there is, and the
+    /// only kind of flag there can be: it says something about the player's own choice rather than
+    /// about the card, so no value of it changes what the card says it is.
+    /// </summary>
+    [Parameter] public bool Selected { get; set; }
+
+    /// <summary>
+    /// The creature's face. Public and static because a card, a claim button, a pile column and a
+    /// line in the chain all name the same eight creatures, and eight of anything written out
+    /// four times drifts.
+    /// </summary>
+    public static string Glyph(Creature creature) => creature switch
+    {
+        Creature.Cockroach => "🪳",
+        Creature.Bat => "🦇",
+        Creature.Fly => "🪰",
+        Creature.Rat => "🐀",
+        Creature.Scorpion => "🦂",
+        Creature.Spider => "🕷",
+        Creature.StinkBug => "🪲",
+        Creature.Toad => "🐸",
+        _ => "?",
+    };
+
+    /// <summary>
+    /// The class that pairs a creature with its <c>--bug-*</c> tint, so anything naming a creature
+    /// agrees on its colour. Shared for the same reason <see cref="Glyph"/> is.
+    /// </summary>
+    public static string Tint(Creature creature) => creature switch
+    {
+        Creature.StinkBug => "bug-stinkbug",
+        _ => $"bug-{creature.ToString().ToLowerInvariant()}",
+    };
+
+    /// <summary>
+    /// The class that pairs a printed colour with its <c>--pip</c>. Prefixed for the same reason
+    /// <see cref="Tint"/> is: these are eight ordinary English colour words, and a bare
+    /// <c>.red</c> in a stylesheet three games share is a collision waiting to be found by
+    /// somebody else's markup.
+    /// </summary>
+    public static string Pip(Colour colour) => $"pip-{colour.ToString().ToLowerInvariant()}";
+
+    /// <summary>
+    /// Said on every pip, everywhere one is drawn. Eight colours in front of people who are
+    /// already counting things is an invitation to count these too, and the disclaimer has to
+    /// arrive with the pip rather than a screen later.
+    /// </summary>
+    public static string PipTitle(Colour colour) =>
+        $"{colour} — the colour is decoration, and counts for nothing in the rules";
+}

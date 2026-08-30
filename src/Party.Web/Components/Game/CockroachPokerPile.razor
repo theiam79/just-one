@@ -1,0 +1,69 @@
+@using Party.CockroachPoker
+
+@* What somebody has face up, grouped and counted. Every screen that shows a pile shows this one
+   component — the table's seats and the end-of-game panel — because the count against the
+   threshold is the only number in the game, and two renderings of it would eventually disagree
+   about when a pile turns red.
+
+   Counts read "3/4" rather than "3": the threshold is five head to head, and a player who has
+   learnt "four is out" from a six-handed game has to be told, on the pile itself, that this game
+   is different. *@
+
+@if (Piles.Count > 0)
+{
+    <div class="cppile @(Compact ? "compact" : "")">
+        @foreach (var pile in Piles)
+        {
+            <div class="cpset @CockroachPokerCard.Tint(pile.Creature) @Weight(pile) @(Landed == pile.Creature ? "landed" : "")"
+                 title="@TitleFor(pile)">
+                <span aria-hidden="true">@CockroachPokerCard.Glyph(pile.Creature)</span>
+                @if (!Compact)
+                {
+                    @Creatures.Title(pile.Creature)
+                }
+                <span class="cpsetcount">@(pile.Count)/@Threshold</span>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>Already grouped, counted and sorted biggest-first by the rules; rendered as given.</summary>
+    [Parameter, EditorRequired] public required IReadOnlyList<CreaturePile> Piles { get; set; }
+
+    /// <summary>How many of one creature ends the game — four, or five head to head.</summary>
+    [Parameter, EditorRequired] public required int Threshold { get; set; }
+
+    /// <summary>Glyph and count only, for the seats on the table where eight names would not fit.</summary>
+    [Parameter] public bool Compact { get; set; }
+
+    /// <summary>
+    /// The creature that has just arrived here, if one has, so the eye can follow the card out of
+    /// the result strip and into the column it grew.
+    /// </summary>
+    /// <remarks>
+    /// A creature rather than a card, because a pile is counts and not cards: by the time it is
+    /// drawn there is nothing left of the individual card to point at. Nothing is given away by
+    /// it — the caller can only know which creature landed from the resolution, which is public
+    /// the instant it exists.
+    /// </remarks>
+    [Parameter] public Creature? Landed { get; set; }
+
+    // Nothing face up is a real and common state — the whole first round of a game. It renders as
+    // nothing at all rather than as an empty frame, and the caller says whatever it wants to say
+    // about an empty pile, because only the caller knows whose it is.
+
+    // Greater-or-equal, matching CockroachPokerRules.CompletedSet: this asks about the pile, not
+    // about the card that just landed on it.
+    private string Weight(CreaturePile pile) =>
+        pile.Count >= Threshold ? "dead"
+        : pile.Count == Threshold - 1 ? "danger"
+        : "";
+
+    // Plurals are dodged rather than got wrong: "×3" reads the same for every one of the eight,
+    // and "cockroachs" would have shipped.
+    private string TitleFor(CreaturePile pile) =>
+        pile.Count >= Threshold ? $"{Creatures.Title(pile.Creature)} ×{pile.Count} — that's the set"
+        : pile.Count == Threshold - 1 ? $"{Creatures.Title(pile.Creature)} ×{pile.Count} — one more of these and they're out"
+        : $"{Creatures.Title(pile.Creature)} ×{pile.Count} of {Threshold}";
+}

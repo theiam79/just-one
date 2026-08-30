@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
+using Party.CockroachPoker;
 using Party.Core;
 using Party.Flip7;
 using Party.JustOne;
@@ -29,6 +30,7 @@ public sealed class RoomManager
 
     private static RoomHandle CreateHandle(string code, GameType game) => game switch
     {
+        GameType.CockroachPoker => new RoomHandle<CockroachPokerRoom>(code, game, CockroachPokerRoom.Standard(code, Random.Shared)),
         GameType.Flip7 => new RoomHandle<Flip7Room>(code, game, Flip7Room.Standard(code, Random.Shared)),
         GameType.JustOne => new RoomHandle<GameRoom>(code, game, new GameRoom(code, WordList.Words, Random.Shared)),
         _ => throw new ArgumentOutOfRangeException(nameof(game)),

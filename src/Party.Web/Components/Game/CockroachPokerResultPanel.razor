@@ -1,0 +1,183 @@
+@using Party.CockroachPoker
+@inject IJSRuntime JS
+
+@* The end. One player loses and everybody else wins, equally, and this screen has to say exactly
+   that and nothing more: the rulebook gives no score, so sorting the survivors by pile size and
+   printing them in that order would present a ranking the game does not have and dress it up as
+   the result. They are listed in seat order. The numbers people will still want are fenced under
+   "just for interest", which is what they are.
+
+   Confetti fires for everyone except the loser. Five screens erupt and one doesn't, which is the
+   shape of the game and is funnier than sparing their feelings would be. *@
+
+<Confetti Active="@(_prefRead && _confetti && !View.ILost)" />
+
+<div class="phase-card">
+    @* The headline is the event, not the verdict — "Bob took their fourth cockroach" is the
+       sentence somebody at the table would actually say, and it explains the loss in the act of
+       announcing it. *@
+    <h2 class="cploser">@Headline</h2>
+
+    @if (View.LoserId is { } loserId)
+    {
+        <p class="hint">@View.NameOf(loserId) loses. Everyone else wins.</p>
+
+        @if (View.ILost)
+        {
+            @* Said out loud, and cheerfully. This is a game about losing funnily; a screen that
+               tried to soften it would only be embarrassing about it. *@
+            <p class="hint">🪳 You're the one holding the bag.</p>
+        }
+
+        @* Their pile, whichever way it ended. For a completed set it is the evidence; for an
+           empty hand it is the near-miss they survived right up until they ran out of cards. *@
+        @if (View.Seat(loserId) is { Piles.Count: > 0 } loser)
+        {
+            <CockroachPokerPile Piles="loser.Piles" Threshold="View.SetThreshold" />
+        }
+    }
+
+    <div class="cpwinners">
+        @foreach (var p in View.Winners)
+        {
+            <span class="badge win" title="@($"{p.Name} did not lose — and that is the whole of it")">@p.Name</span>
+        }
+    </div>
+
+    <details class="cpstats">
+        <summary>Just for interest</summary>
+        <p class="hint">There's no score in this game — these are statistics, not a result.</p>
+        @foreach (var p in View.InGame)
+        {
+            <p>
+                <span class="player-name">@p.Name</span>
+                — @p.FaceUp.Count @(p.FaceUp.Count == 1 ? "card" : "cards") taken,
+                worst pile @p.Biggest of @View.SetThreshold
+            </p>
+        }
+    </details>
+
+    @* Everything, now that it can hurt nobody: it settles the arguments the last hour generated,
+       and in a bluffing game it is worth more than anywhere else in this app, because it is the
+       only way anyone can see that the server was not cheating. *@
+    <details class="cpreveal">
+        <summary>What everyone was holding</summary>
+        @foreach (var p in View.InGame)
+        {
+            <p><span class="player-name">@p.Name</span></p>
+            @if (View.FinalHands.TryGetValue(p.Id, out var hand) && hand.Count > 0)
+            {
+                <CockroachPokerHand Cards="hand" GroupByCreature="true" />
+            }
+            else
+            {
+                <p class="hint">nothing left</p>
+            }
+        }
+
+        @if (View.RemovedCards.Count > 0)
+        {
+            <p><span class="player-name">Out of the game before the deal</span></p>
+            <p class="hint">
+                The @View.RemovedCards.Count that were never in play. This is why it takes
+                @View.SetThreshold of a creature head to head, and not @CockroachPokerRules.StandardThreshold.
+            </p>
+            <CockroachPokerHand Cards="View.RemovedCards" GroupByCreature="true" />
+        }
+    </details>
+
+    @if (View.HasHostPowers)
+    {
+        <button class="btn primary big" @onclick="() => Act(r => r.PlayAgain(View.MyId))">Play again</button>
+        <div class="switch-games">
+            <span class="switch-label">or switch the room to</span>
+            @foreach (var g in GameInfo.All.Where(g => g.Type != GameType.CockroachPoker))
+            {
+                <button class="btn ghost" title="@g.Blurb" @onclick="() => OnSwitchGame(g.Type)">@g.Name</button>
+            }
+        </div>
+    }
+    else
+    {
+        <p class="hint">Waiting for @(View.HostName ?? "the host") to start another game…</p>
+    }
+
+    <label class="confetti-toggle" title="Turn the celebration on or off for this browser">
+        <input type="checkbox" checked="@(_prefRead && _confetti)" @onchange="ToggleConfetti" />
+        <span>🎉 confetti</span>
+    </label>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public required CockroachPokerView View { get; set; }
+    [Parameter, EditorRequired] public required Action<Action<CockroachPokerRoom>> Act { get; set; }
+
+    /// <summary>Host switches the room to another game, keeping the code and players.</summary>
+    [Parameter, EditorRequired] public required Action<GameType> OnSwitchGame { get; set; }
+
+    private const string ConfettiPref = "party-confetti";
+
+    private bool _confetti = true;
+    private bool _prefRead;
+
+    /// <summary>
+    /// What happened, rather than who won.
+    /// </summary>
+    /// <remarks>
+    /// The ordinal comes from the threshold and not from a constant, so a head-to-head game reads
+    /// "their fifth cockroach" — the number that ended this particular game, in the words the
+    /// lobby used for it. The sentence is gender-neutral because display names carry no pronouns.
+    /// </remarks>
+    private string Headline => (View.Loss, View.LosingCreature, View.LoserId) switch
+    {
+        (LossReason.FourOfAKind, { } creature, { } id) =>
+            $"{View.NameOf(id)} took their {Ordinal(View.SetThreshold)} {Creatures.Name(creature)}.",
+        (LossReason.EmptyHand, _, { } id) => $"{View.NameOf(id)} had nothing left to give.",
+        _ => "The game is over.",
+    };
+
+    // Four and five are the only two thresholds this game has, and the fallback exists so that a
+    // house rule someone adds later reads clumsily rather than throwing on the end-of-game screen.
+    private static string Ordinal(int threshold) => threshold switch
+    {
+        4 => "fourth",
+        5 => "fifth",
+        _ => $"{threshold}th",
+    };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // localStorage isn't there to read until the component is interactive, so the burst waits
+        // for the preference (_prefRead) rather than flashing on for anyone who muted it.
+        if (firstRender)
+        {
+            // A cosmetic preference must never take the room down with it: an old cached party.js
+            // that predates getFlag would otherwise throw here and tear down the whole circuit.
+            try
+            {
+                _confetti = await JS.InvokeAsync<bool>("party.getFlag", ConfettiPref, true);
+            }
+            catch (JSException)
+            {
+                _confetti = true;
+            }
+
+            _prefRead = true;
+            StateHasChanged();
+        }
+    }
+
+    private async Task ToggleConfetti(ChangeEventArgs e)
+    {
+        _confetti = e.Value is true;
+
+        try
+        {
+            await JS.InvokeVoidAsync("party.setFlag", ConfettiPref, _confetti);
+        }
+        catch (JSException)
+        {
+            // The toggle still applies for this render; it just won't be remembered.
+        }
+    }
+}

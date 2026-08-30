@@ -1,0 +1,85 @@
+@using Party.CockroachPoker
+
+@* The router, and nothing else. Flip 7's turn panel does the same job: one phase-card is on
+   screen at a time, and the only question this file answers is which of the three composers goes
+   inside it — plus, when the answer is "none of them, you are watching somebody think", the line
+   that says whose move it is.
+
+   The three panels below are all written to be safe in front of the whole table: each one splits
+   itself into a public half (a claim that was said out loud, a card back) and a decision half it
+   gates on being the holder. So Responding and Passing are handed straight to everyone and the
+   panel does the gating; only Offering is gated here, because the offer composer is entirely
+   private — it is somebody's hand.
+
+   YOUR HAND STAYS ON SCREEN THROUGHOUT. Deciding whether to call somebody a liar is mostly a
+   question about what you are holding — three rats of your own make a fourth much easier to
+   believe — and making people remember it, or click away to see it, would quietly make the game
+   about memory instead. The one exception is the leader's own turn: the offer composer already
+   renders the hand, selectable, and a second copy underneath it is just a second hand. *@
+
+<div class="phase-card">
+    @switch (View.Phase)
+    {
+        case CockroachPokerPhase.Offering:
+            if (View.IAmLeader)
+            {
+                <CockroachPokerOfferPanel View="View" Act="Act" GroupHand="GroupHand" />
+            }
+            else
+            {
+                <h2>@LeaderName is choosing</h2>
+                <p class="cpwait">
+                    A card, somebody to give it to, and a story about what it is. Nothing happens until they decide.
+                </p>
+                @if (View.IAmSpectator)
+                {
+                    <p class="hint">You're watching this one — you'll be dealt in next game.</p>
+                }
+            }
+            break;
+
+        case CockroachPokerPhase.Responding:
+            <CockroachPokerRespondPanel View="View" Act="Act" />
+            break;
+
+        case CockroachPokerPhase.Passing:
+            <CockroachPokerPassPanel View="View" Act="Act" />
+            break;
+    }
+
+    @* One toggle, in one place, whichever hand is above it — the offer composer's selectable fan
+       or the read-only one below. Two buttons that did the same thing to the same setting would
+       be two things to keep in step for no gain. Pointless with a single card, so it goes away. *@
+    @if (View.MyHand.Count > 1)
+    {
+        <div class="cpsort">
+            <button class="btn tiny ghost" title="Group your hand by creature, or leave it as it was dealt"
+                    @onclick="OnToggleGroup">
+                hand: @(GroupHand ? "by creature" : "as dealt")
+            </button>
+        </div>
+    }
+
+    @if (ShowMyHand)
+    {
+        <CockroachPokerHand Cards="View.MyHand" GroupByCreature="GroupHand" />
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public required CockroachPokerView View { get; set; }
+    [Parameter, EditorRequired] public required Action<Action<CockroachPokerRoom>> Act { get; set; }
+
+    /// <summary>Held by the stage rather than here, so it survives every round's teardown.</summary>
+    [Parameter] public bool GroupHand { get; set; }
+
+    [Parameter] public EventCallback OnToggleGroup { get; set; }
+
+    private string LeaderName => View.LeaderId is { } id ? View.NameOf(id) : "Someone";
+
+    /// <summary>
+    /// Everywhere except under the offer composer, which renders the same cards as buttons.
+    /// </summary>
+    private bool ShowMyHand =>
+        View.MyHand.Count > 0 && !(View.Phase is CockroachPokerPhase.Offering && View.IAmLeader);
+}

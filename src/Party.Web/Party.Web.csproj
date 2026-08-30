@@ -3,6 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../Party.CockroachPoker/Party.CockroachPoker.csproj" />
     <ProjectReference Include="../Party.Core/Party.Core.csproj" />
     <ProjectReference Include="../Party.Flip7/Party.Flip7.csproj" />
     <ProjectReference Include="../Party.JustOne/Party.JustOne.csproj" />

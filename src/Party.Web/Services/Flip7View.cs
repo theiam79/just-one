@@ -19,8 +19,16 @@ public sealed record Flip7PlayerView(
     int RoundScore,
     int Total,
     BotLevel? BotLevel = null,
-    BotPersona? Persona = null)
+    BotPersona? Persona = null,
+    IReadOnlyList<LaidCard>? DrawOrder = null)
 {
+    /// <summary>
+    /// Live and spent cards together, in the order they landed. Falls back to the live line then
+    /// the spent cards when the caller didn't supply the order.
+    /// </summary>
+    public IReadOnlyList<LaidCard> InDrawOrder =>
+        DrawOrder ?? [.. Line.Select(c => new LaidCard(c, false)), .. SpentLine.Select(c => new LaidCard(c, true))];
+
     /// <summary>
     /// A computer player: a <see cref="Persona"/>, or a bot of the <see cref="BotLevel"/> the host
     /// picked — never what a Random or Wildcard rolled.
@@ -146,7 +154,8 @@ public sealed record Flip7View
                     hand is null ? 0 : Flip7Rules.Score(hand.Tableau, !hand.Scores),
                     room.Totals.GetValueOrDefault(p.Id),
                     room.BotLevelOf(p.Id),
-                    room.BotPersonaOf(p.Id));
+                    room.BotPersonaOf(p.Id),
+                    hand is null ? [] : [.. hand.Tableau.InDrawOrder]);
             })
             .ToList();
 

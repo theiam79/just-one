@@ -61,14 +61,12 @@
                 }
                 else
                 {
-                    @foreach (var card in Ordered(p.Line))
+                    @* Spent cards (a used Second Chance and the duplicate it saved, a Flip Three that
+                       landed here) stay face up so the table remembers what happened. In draw order
+                       they sit where they landed; sorted by value they trail the live line. *@
+                    @foreach (var laid in Ordered(p))
                     {
-                        <Flip7Card Card="card" Faded="@(p.Status == RoundStatus.Busted)" />
-                    }
-                    @* A used Second Chance stays face up, spent, so the table remembers it saved a bust. *@
-                    @foreach (var card in p.SpentLine)
-                    {
-                        <Flip7Card Card="card" Used="true" />
+                        <Flip7Card Card="laid.Card" Used="laid.Spent" Faded="@(!laid.Spent && p.Status == RoundStatus.Busted)" />
                     }
                 }
             </div>
@@ -96,8 +94,10 @@
 
     [Parameter] public EventCallback OnToggleSort { get; set; }
 
-    private IEnumerable<Card> Ordered(IReadOnlyList<Card> line) =>
-        SortByValue ? line.OrderBy(SortKey) : line;
+    private IEnumerable<LaidCard> Ordered(Flip7PlayerView p) =>
+        SortByValue
+            ? [.. p.Line.OrderBy(SortKey).Select(c => new LaidCard(c, false)), .. p.SpentLine.Select(c => new LaidCard(c, true))]
+            : p.InDrawOrder;
 
     // Numbers first, in value order, then modifiers, then action cards. OrderBy is stable, so
     // cards with the same key stay in the order they were drawn.

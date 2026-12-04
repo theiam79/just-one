@@ -30,7 +30,8 @@ public class PlayerListTests
         Guid me,
         bool hostPowers = false,
         EventCallback<Guid>? onBench = null,
-        RenderFragment<RosterEntry>? badges = null)
+        RenderFragment<RosterEntry>? badges = null,
+        EventCallback<Guid>? onReturn = null)
     {
         return ctx.Render<PlayerList>(p =>
         {
@@ -40,6 +41,11 @@ public class PlayerListTests
             if (onBench is { } cb)
             {
                 p.Add(x => x.OnBench, cb);
+            }
+
+            if (onReturn is { } back)
+            {
+                p.Add(x => x.OnReturn, back);
             }
 
             if (badges is not null)
@@ -122,13 +128,25 @@ public class PlayerListTests
     }
 
     [Test]
-    public async Task There_is_nothing_to_offer_for_someone_who_is_here()
+    public async Task The_host_can_sit_out_someone_who_is_here_too()
     {
-        // The engine refuses to sit out a connected player, so don't offer it.
+        // Their tab is open but they've walked away.
+        using var ctx = new BunitContext();
+        Guid? benched = null;
+        var list = Render(ctx, [Seat(Alice, "Alice", host: true), Seat(Bob, "Bob")], Alice, hostPowers: true,
+            onBench: EventCallback.Factory.Create<Guid>(this, id => benched = id));
+
+        Row(list, "Bob").QuerySelector("button")!.Click();
+        await Assert.That(benched).IsEqualTo(Bob);
+    }
+
+    [Test]
+    public async Task The_host_is_never_offered_to_sit_themselves_out()
+    {
         using var ctx = new BunitContext();
         var list = Render(ctx, [Seat(Alice, "Alice", host: true), Seat(Bob, "Bob")], Alice, hostPowers: true);
 
-        await Assert.That(Row(list, "Bob").QuerySelectorAll("button")).IsEmpty();
+        await Assert.That(Row(list, "Alice").QuerySelectorAll("button")).IsEmpty();
     }
 
     [Test]
@@ -150,11 +168,39 @@ public class PlayerListTests
     }
 
     [Test]
-    public async Task Someone_already_sitting_out_is_not_offered_it_again()
+    public async Task Someone_sitting_out_is_offered_back_in_rather_than_sat_out_again()
     {
         using var ctx = new BunitContext();
-        var list = Render(ctx, [Seat(Alice, "Alice", host: true), Seat(Bob, "Bob", connected: false, spectator: true, benched: true)],
-            Alice, hostPowers: true);
+        Guid? returned = null;
+        var list = Render(ctx, [Seat(Alice, "Alice", host: true), Seat(Bob, "Bob", spectator: true, benched: true)],
+            Alice, hostPowers: true, onReturn: EventCallback.Factory.Create<Guid>(this, id => returned = id));
+
+        var button = Row(list, "Bob").QuerySelector("button")!;
+        await Assert.That(button.TextContent).IsEqualTo("deal in");
+        button.Click();
+        await Assert.That(returned).IsEqualTo(Bob);
+    }
+
+    [Test]
+    public async Task A_player_sitting_out_can_say_they_are_back()
+    {
+        using var ctx = new BunitContext();
+        Guid? returned = null;
+        var list = Render(ctx, [Seat(Alice, "Alice", host: true), Seat(Bob, "Bob", spectator: true, benched: true)],
+            Bob, onReturn: EventCallback.Factory.Create<Guid>(this, id => returned = id));
+
+        var button = Row(list, "Bob").QuerySelector("button")!;
+        await Assert.That(button.TextContent).IsEqualTo("I'm back");
+        button.Click();
+        await Assert.That(returned).IsEqualTo(Bob);
+    }
+
+    [Test]
+    public async Task Other_players_get_no_button_for_someone_sitting_out()
+    {
+        using var ctx = new BunitContext();
+        var list = Render(ctx, [Seat(Alice, "Alice", host: true), Seat(Bob, "Bob", spectator: true, benched: true),
+            Seat(Guid.NewGuid(), "Carol")], Alice);
 
         await Assert.That(Row(list, "Bob").QuerySelectorAll("button")).IsEmpty();
     }

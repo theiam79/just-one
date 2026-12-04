@@ -344,7 +344,7 @@ public sealed partial class Flip7Room : RoomBase
                 return;
             }
 
-            if (!p.IsSpectator || p.IsBot || p.HasLeft || !p.IsConnected || p.BenchedForInactivity)
+            if (!IsWaitingToJoin(p))
             {
                 continue;
             }

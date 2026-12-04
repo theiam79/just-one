@@ -44,7 +44,14 @@
     else
     {
         <h2>Round @View.RoundNumber</h2>
-        <p class="waiting">Clues are being written for @View.GuesserName — you'll play next game!</p>
+        @if (View.Players.Any(p => p.Id == View.MyId && p.IsBenched))
+        {
+            <p class="waiting">Clues are being written for @View.GuesserName — you're sitting out; say you're back in the player list to rejoin.</p>
+        }
+        else
+        {
+            <p class="waiting">Clues are being written for @View.GuesserName — you'll join in next round!</p>
+        }
         <RoundTimer View="View" Act="Act" />
     }
 </div>

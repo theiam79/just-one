@@ -328,6 +328,30 @@ public abstract class RoomBase(string code)
     protected static bool StaysBenched(Player p) =>
         p.BenchedForInactivity && (!p.IsConnected || p.SatOutWhilePresent);
 
+    /// <summary>
+    /// A watcher a game that deals people in between rounds should seat: here, watching, and
+    /// watching only because they arrived mid-game. Not someone sat out, not someone whose seat
+    /// was kept after they left, and never a bot.
+    /// </summary>
+    protected static bool IsWaitingToJoin(Player p) =>
+        p.IsSpectator && !p.IsBot && !p.HasLeft && p.IsConnected && !p.BenchedForInactivity;
+
+    /// <summary>
+    /// Moves a player's seat to just before another's. Seat order is what turn rotations walk, so
+    /// this is how a game puts a newcomer at the back of the line.
+    /// </summary>
+    protected void MoveSeatBefore(Guid id, Guid beforeId)
+    {
+        var player = _players.FirstOrDefault(p => p.Id == id);
+        if (player is null || id == beforeId || !_players.Any(p => p.Id == beforeId))
+        {
+            return;
+        }
+
+        _players.Remove(player);
+        _players.Insert(_players.FindIndex(p => p.Id == beforeId), player);
+    }
+
     /// <summary>Everyone who would be dealt into a game starting now.</summary>
     protected IEnumerable<Player> Seated => _players.Where(p => !p.IsSpectator);
 

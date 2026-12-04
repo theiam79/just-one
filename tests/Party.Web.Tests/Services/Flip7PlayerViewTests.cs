@@ -43,4 +43,17 @@ public class Flip7PlayerViewTests
         // They've locked their line in, so banking past the target is now certain.
         await Assert.That(Player(190, 12, RoundStatus.Stayed).WillReachTarget).IsTrue();
     }
+
+    [Test]
+    public async Task The_tentative_total_adds_this_round_to_the_game_total()
+    {
+        await Assert.That(Player(100, 27, RoundStatus.Active).TentativeTotal).IsEqualTo(127);
+        await Assert.That(Player(100, 27, RoundStatus.Stayed).TentativeTotal).IsEqualTo(127);
+    }
+
+    [Test]
+    public async Task A_busted_line_adds_nothing_to_the_tentative_total()
+    {
+        await Assert.That(Player(100, 27, RoundStatus.Busted).TentativeTotal).IsEqualTo(100);
+    }
 }

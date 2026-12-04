@@ -41,6 +41,12 @@ public sealed record Flip7PlayerView(
     /// </summary>
     public int NumberCount => Line.Count(c => c is NumberCard);
 
+    /// <summary>
+    /// The game total this player would have if they banked their line now — no mental arithmetic
+    /// needed. A busted line banks nothing, so it's just their total.
+    /// </summary>
+    public int TentativeTotal => Status == RoundStatus.Busted ? Total : Total + RoundScore;
+
     /// <summary>Held, and worth nothing until it cancels a bust.</summary>
     public bool HasSecondChance => Line.Any(c => c is ActionCard { Kind: ActionKind.SecondChance });
 
@@ -48,7 +54,7 @@ public sealed record Flip7PlayerView(
     /// If this player banked their line right now, they'd reach the winning score — the stakes just
     /// went up. False for a busted line, which banks nothing this round.
     /// </summary>
-    public bool WillReachTarget => Status != RoundStatus.Busted && Total + RoundScore >= Flip7Rules.WinningScore;
+    public bool WillReachTarget => Status != RoundStatus.Busted && TentativeTotal >= Flip7Rules.WinningScore;
 }
 
 /// <summary>

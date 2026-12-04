@@ -9,8 +9,8 @@ namespace Party.Flip7.Tests;
 /// </summary>
 public class BotSimulationTests
 {
-    /// <summary>How each level fared across the simulated games.</summary>
-    private sealed record LevelStats(BotLevel Level)
+    /// <summary>How each kind of bot fared across the simulated games.</summary>
+    private sealed record Stats(string Label)
     {
         public int Rounds { get; set; }
         public int Busts { get; set; }
@@ -24,13 +24,20 @@ public class BotSimulationTests
     /// Plays one game to the end: Alice hosts and auto-plays to 25 points; the bots play
     /// themselves through <see cref="Flip7Room.StepBot"/>, as the web driver would.
     /// </summary>
-    private static (Flip7Room Room, Dictionary<Guid, BotLevel> Bots) PlayGame(int seed, params BotLevel[] levels)
+    private static (Flip7Room Room, Dictionary<Guid, string> Bots) PlayGame(int seed, params BotLevel[] levels) =>
+        Play(seed, room => levels.ToDictionary(level => room.AddBot(Alice, level), level => level.ToString()));
+
+    private static (Flip7Room Room, Dictionary<Guid, string> Bots) PlayGame(int seed, params BotPersona[] personas) =>
+        Play(seed, room => personas.ToDictionary(persona => room.AddPersona(Alice, persona.Id), persona => persona.Name));
+
+    /// <param name="seat">Seats the bots and labels each one for the tally.</param>
+    private static (Flip7Room Room, Dictionary<Guid, string> Bots) Play(int seed, Func<Flip7Room, Dictionary<Guid, string>> seat)
     {
         var room = Flip7Room.Standard("SIM", new Random(seed));
         room.Join(Alice, "Alice");
         room.PlayerConnected(Alice);
         room.SetAutoPlay(Alice, new AutoPlayPreference(AutoPlayMode.UntilScore, 25));
-        var bots = levels.ToDictionary(level => room.AddBot(Alice, level), level => level);
+        var bots = seat(room);
         room.StartGame(Alice);
 
         for (var moves = 0; room.Phase is not Flip7Phase.GameOver; moves++)
@@ -65,7 +72,7 @@ public class BotSimulationTests
 
     /// <summary>Set by a test that wants each finished round's results.</summary>
     [ThreadStatic]
-    private static Action<Flip7Room, Dictionary<Guid, BotLevel>>? Tally;
+    private static Action<Flip7Room, Dictionary<Guid, string>>? Tally;
 
     [Test]
     [Arguments(BotLevel.Cautious, BotLevel.Balanced, BotLevel.Greedy, BotLevel.Shark)]
@@ -82,24 +89,57 @@ public class BotSimulationTests
     }
 
     [Test]
+    public async Task Personas_play_whole_games_to_a_winner_without_stalling()
+    {
+        for (var seed = 0; seed < 25; seed++)
+        {
+            var (room, _) = PlayGame(seed, [.. BotPersona.All]);
+
+            await Assert.That(room.Winner).IsNotNull();
+        }
+    }
+
+    [Test]
     public async Task The_levels_play_to_character()
     {
-        var stats = BotProfile.Concrete.ToDictionary(level => level, level => new LevelStats(level));
+        var stats = Simulate(200, seed => PlayGame(seed, BotLevel.Cautious, BotLevel.Balanced, BotLevel.Greedy, BotLevel.Shark));
+
+        // The one ordering that defines the levels: how readily each one busts.
+        await Assert.That(stats["Cautious"].BustRate).IsLessThan(stats["Balanced"].BustRate);
+        await Assert.That(stats["Balanced"].BustRate).IsLessThan(stats["Greedy"].BustRate);
+    }
+
+    [Test]
+    public async Task The_personas_play_to_character()
+    {
+        var stats = Simulate(200, seed => PlayGame(seed, [.. BotPersona.All]));
+
+        // The two extremes of the cast, which should never be mistaken for each other.
+        await Assert.That(stats[BotPersona.Mabel.Name].BustRate).IsLessThan(stats[BotPersona.Lou.Name].BustRate);
+        await Assert.That(stats[BotPersona.Mabel.Name].BustRate).IsLessThan(stats[BotPersona.Professor.Name].BustRate);
+    }
+
+    /// <summary>Plays the games, tallies every bot by its label, and prints the table — the readout for tuning.</summary>
+    private static Dictionary<string, Stats> Simulate(int games, Action<int> play)
+    {
+        var stats = new Dictionary<string, Stats>();
+        Stats For(string label) => stats.TryGetValue(label, out var s) ? s : stats[label] = new Stats(label);
+
         Tally = (room, bots) =>
         {
             if (room.Phase is Flip7Phase.GameOver)
             {
                 if (room.Winner is { } winner && bots.TryGetValue(winner, out var won))
                 {
-                    stats[won].Wins++;
+                    For(won).Wins++;
                 }
 
                 return;
             }
 
-            foreach (var (id, level) in bots)
+            foreach (var (id, label) in bots)
             {
-                var s = stats[level];
+                var s = For(label);
                 s.Rounds++;
                 s.Busts += room.Round![id].Status == RoundStatus.Busted ? 1 : 0;
                 s.Points += room.RoundScores[^1].GetValueOrDefault(id);
@@ -108,9 +148,9 @@ public class BotSimulationTests
 
         try
         {
-            for (var seed = 0; seed < 200; seed++)
+            for (var seed = 0; seed < games; seed++)
             {
-                PlayGame(seed, BotLevel.Cautious, BotLevel.Balanced, BotLevel.Greedy, BotLevel.Shark);
+                play(seed);
             }
         }
         finally
@@ -120,11 +160,9 @@ public class BotSimulationTests
 
         foreach (var s in stats.Values)
         {
-            Console.WriteLine($"{s.Level,-9} rounds {s.Rounds,5}  bust {s.BustRate,6:P1}  pts/round {s.PointsPerRound,5:F1}  wins {s.Wins,3}");
+            Console.WriteLine($"{s.Label,-14} rounds {s.Rounds,5}  bust {s.BustRate,6:P1}  pts/round {s.PointsPerRound,5:F1}  wins {s.Wins,3}");
         }
 
-        // The one ordering that defines the levels: how readily each one busts.
-        await Assert.That(stats[BotLevel.Cautious].BustRate).IsLessThan(stats[BotLevel.Balanced].BustRate);
-        await Assert.That(stats[BotLevel.Balanced].BustRate).IsLessThan(stats[BotLevel.Greedy].BustRate);
+        return stats;
     }
 }

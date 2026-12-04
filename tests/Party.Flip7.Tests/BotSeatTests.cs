@@ -117,6 +117,48 @@ public class BotSeatTests
     }
 
     [Test]
+    public async Task A_persona_sits_down_under_its_own_name_numbered_if_it_is_already_here()
+    {
+        var room = HostOnly(Stacked());
+
+        var first = room.AddPersona(Alice, "lou");
+        var second = room.AddPersona(Alice, "lou");
+
+        await Assert.That(room.Players.Single(p => p.Id == first).Name).IsEqualTo("Lucky Lou");
+        await Assert.That(room.Players.Single(p => p.Id == second).Name).IsEqualTo("Lucky Lou 2");
+        await Assert.That(room.BotPersonaOf(first)).IsEqualTo(BotPersona.Lou);
+        await Assert.That(room.BotLevelOf(first)).IsNull();
+        await Assert.That(room.IsBot(second)).IsTrue();
+    }
+
+    [Test]
+    public async Task Personas_follow_the_same_seating_rules_as_any_bot()
+    {
+        var room = HostOnly(Stacked());
+        room.Join(Bob, "Bob");
+        var mabel = room.AddPersona(Alice, "mabel");
+
+        ExpectRuleError(() => room.AddPersona(Bob, "mabel"));     // host only
+        ExpectRuleError(() => room.AddPersona(Alice, "nobody"));  // no such persona
+        room.RemoveBot(Alice, mabel);
+
+        await Assert.That(room.Players.Any(p => p.IsBot)).IsFalse();
+    }
+
+    [Test]
+    public async Task Every_persona_is_distinct_and_fits_at_the_table()
+    {
+        await Assert.That(BotPersona.All.Select(p => p.Id).Distinct().Count()).IsEqualTo(BotPersona.All.Count);
+        await Assert.That(BotPersona.All.Select(p => p.Profile).Distinct().Count()).IsEqualTo(BotPersona.All.Count);
+        foreach (var persona in BotPersona.All)
+        {
+            // Room for a " 20" suffix when a whole table of them sits down.
+            await Assert.That(persona.Name.Length + 3).IsLessThanOrEqualTo(RoomBase.MaxNameLength);
+            await Assert.That(BotPersona.Find(persona.Id)).IsEqualTo(persona);
+        }
+    }
+
+    [Test]
     public async Task An_unknown_level_is_refused()
     {
         var room = HostOnly(Stacked());

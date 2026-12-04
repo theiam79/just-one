@@ -30,16 +30,23 @@
 
         <div class="bot-option">
             <span class="timer-option-label">Bots</span>
-            <select aria-label="Bot level" value="@_botLevel" @onchange="PickLevel">
-                @foreach (var level in BotLevels.All)
-                {
-                    <option value="@level">@BotLevels.Label(level)</option>
-                }
+            <select aria-label="Bot" value="@_bot" @onchange="PickBot">
+                <optgroup label="Levels">
+                    @foreach (var level in BotLevels.All)
+                    {
+                        <option value="@BotLevels.Key(level)">@BotLevels.Label(level)</option>
+                    }
+                </optgroup>
+                <optgroup label="Personas">
+                    @foreach (var persona in BotPersona.All)
+                    {
+                        <option value="@BotLevels.Key(persona)">@persona.Emoji @persona.Name</option>
+                    }
+                </optgroup>
             </select>
-            <button class="btn tiny" disabled="@View.IsFull"
-                    @onclick="() => Act(r => r.AddBot(View.MyId, _botLevel))">Add bot</button>
+            <button class="btn tiny" disabled="@View.IsFull" @onclick="AddBot">Add bot</button>
         </div>
-        <p class="hint">@BotLevels.Describe(_botLevel) Bots fill seats, so you can play with fewer people.</p>
+        <p class="hint">@BotLevels.Describe(_bot) Bots fill seats, so you can play with fewer people.</p>
 
         <button class="btn primary big" disabled="@(Seated < Flip7Room.MinPlayers)"
                 @onclick="() => Act(r => r.StartGame(View.MyId))">
@@ -70,13 +77,27 @@
 
     private static readonly int[] TimerChoices = [0, 15, 30, 45];
 
-    private BotLevel _botLevel = BotLevel.Balanced;
+    /// <summary>The picked bot as a <see cref="BotLevels.Key(BotLevel)"/> — a level or a persona.</summary>
+    private string _bot = BotLevels.Key(BotLevel.Balanced);
 
-    private void PickLevel(ChangeEventArgs e)
+    private void PickBot(ChangeEventArgs e)
     {
-        if (Enum.TryParse<BotLevel>(e.Value as string, out var level))
+        if (e.Value is string key && BotLevels.Parse(key) is not null)
         {
-            _botLevel = level;
+            _bot = key;
+        }
+    }
+
+    private void AddBot()
+    {
+        switch (BotLevels.Parse(_bot))
+        {
+            case BotPersona persona:
+                Act(r => r.AddPersona(View.MyId, persona.Id));
+                break;
+            case BotLevel level:
+                Act(r => r.AddBot(View.MyId, level));
+                break;
         }
     }
 }

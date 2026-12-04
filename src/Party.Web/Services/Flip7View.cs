@@ -18,10 +18,14 @@ public sealed record Flip7PlayerView(
     IReadOnlyList<Card> SpentLine,
     int RoundScore,
     int Total,
-    BotLevel? BotLevel = null)
+    BotLevel? BotLevel = null,
+    BotPersona? Persona = null)
 {
-    /// <summary>A computer player. <see cref="BotLevel"/> is the level the host picked, never what a Random or Wildcard rolled.</summary>
-    public bool IsBot => BotLevel is not null;
+    /// <summary>
+    /// A computer player: a <see cref="Persona"/>, or a bot of the <see cref="BotLevel"/> the host
+    /// picked — never what a Random or Wildcard rolled.
+    /// </summary>
+    public bool IsBot => BotLevel is not null || Persona is not null;
 
     /// <summary>Held, and worth nothing until it cancels a bust.</summary>
     public bool HasSecondChance => Line.Any(c => c is ActionCard { Kind: ActionKind.SecondChance });
@@ -141,7 +145,8 @@ public sealed record Flip7View
                     spent,
                     hand is null ? 0 : Flip7Rules.Score(hand.Tableau, !hand.Scores),
                     room.Totals.GetValueOrDefault(p.Id),
-                    room.BotLevelOf(p.Id));
+                    room.BotLevelOf(p.Id),
+                    room.BotPersonaOf(p.Id));
             })
             .ToList();
 

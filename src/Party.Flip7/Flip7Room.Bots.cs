@@ -22,13 +22,17 @@ public sealed partial class Flip7Room
     private int _decks = 1;
 
     /// <summary>
-    /// A bot's settings. <see cref="Level"/> is what the host picked and everyone sees; for Random
-    /// and Wildcard, <see cref="ActingAs"/> is the secret concrete level it's really playing.
+    /// A bot's settings: a <see cref="Persona"/>, or a <see cref="Level"/>. For a level, Level is what
+    /// the host picked and everyone sees; for Random and Wildcard, <see cref="ActingAs"/> is the
+    /// secret concrete level it's really playing.
     /// </summary>
-    private sealed class BotSeat(BotLevel level, BotLevel actingAs)
+    private sealed class BotSeat(BotLevel? level, BotLevel actingAs, BotPersona? persona = null)
     {
-        public BotLevel Level { get; } = level;
+        public BotLevel? Level { get; } = level;
         public BotLevel ActingAs { get; set; } = actingAs;
+        public BotPersona? Persona { get; } = persona;
+
+        public BotProfile Profile => Persona?.Profile ?? BotProfile.For(ActingAs);
 
         /// <summary>This round's multiplier on loss aversion — the per-round wobble that keeps it unreadable.</summary>
         public double Mood { get; set; } = 1;
@@ -50,6 +54,22 @@ public sealed partial class Flip7Room
         return id;
     }
 
+    /// <summary>
+    /// Seats a persona — a named bot with a fixed character — under its own name, numbered if it's
+    /// already at the table. Host-only, in the lobby. Returns its id.
+    /// </summary>
+    public Guid AddPersona(Guid callerId, string personaId)
+    {
+        RequirePhase(Flip7Phase.Lobby);
+        RequireHostPowers(callerId);
+        var persona = BotPersona.Find(personaId) ?? throw new GameRuleException("That isn't a bot persona.");
+
+        var id = Guid.NewGuid();
+        AddBotSeat(id, PersonaName(persona));
+        _bots[id] = new BotSeat(level: null, actingAs: BotLevel.Balanced, persona);
+        return id;
+    }
+
     /// <summary>Unseats a bot. Host-only, in the lobby.</summary>
     public void RemoveBot(Guid callerId, Guid botId)
     {
@@ -65,8 +85,14 @@ public sealed partial class Flip7Room
 
     public bool IsBot(Guid id) => _bots.ContainsKey(id);
 
-    /// <summary>The level the host picked for this bot — Random and Wildcard as such, never what they rolled.</summary>
+    /// <summary>
+    /// The level the host picked for this bot — Random and Wildcard as such, never what they rolled.
+    /// Null for a persona, and for anyone who isn't a bot.
+    /// </summary>
     public BotLevel? BotLevelOf(Guid id) => _bots.TryGetValue(id, out var bot) ? bot.Level : null;
+
+    /// <summary>The persona this bot is, or null for a levelled bot or anyone who isn't a bot.</summary>
+    public BotPersona? BotPersonaOf(Guid id) => _bots.TryGetValue(id, out var bot) ? bot.Persona : null;
 
     /// <summary>
     /// Whether the round is waiting on a bot to move. False while nobody real is connected: bots
@@ -87,7 +113,7 @@ public sealed partial class Flip7Room
             return;
         }
 
-        var profile = BotProfile.For(bot.ActingAs);
+        var profile = bot.Profile;
         var table = SnapshotFor(id);
 
         if (PendingChoice is { } choice && choice.ChooserId == id)
@@ -133,12 +159,21 @@ public sealed partial class Flip7Room
                 bot.ActingAs = PickLevel();
             }
 
-            var swing = BotProfile.For(bot.ActingAs).MoodSwing;
+            var swing = bot.Profile.MoodSwing;
             bot.Mood = 1 + swing * (2 * _rng.NextDouble() - 1);
         }
     }
 
     private BotLevel PickLevel() => BotProfile.Concrete[_rng.Next(BotProfile.Concrete.Count)];
+
+    /// <summary>The persona's own name, or "Lucky Lou 2" and so on if that one's already playing.</summary>
+    private string PersonaName(BotPersona persona)
+    {
+        var taken = Players.Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return taken.Contains(persona.Name)
+            ? Enumerable.Range(2, MaxPlayers).Select(n => $"{persona.Name} {n}").First(n => !taken.Contains(n))
+            : persona.Name;
+    }
 
     private string NextBotName()
     {

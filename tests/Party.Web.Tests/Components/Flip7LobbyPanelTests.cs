@@ -47,7 +47,7 @@ public class Flip7LobbyPanelTests
         var room = Lobby();
         var panel = Render(ctx, room, Alice);
 
-        panel.Find(".bot-option select").Change("Wildcard");
+        panel.Find(".bot-option select").Change("level:Wildcard");
         panel.Find(".bot-option button").Click();
 
         await Assert.That(BotLevels(room)).IsEquivalentTo(new BotLevel?[] { BotLevel.Wildcard });
@@ -55,13 +55,45 @@ public class Flip7LobbyPanelTests
     }
 
     [Test]
-    public async Task Every_level_is_offered()
+    public async Task Every_level_and_every_persona_is_offered_in_its_own_group()
     {
         using var ctx = new BunitContext();
+        var panel = Render(ctx, Lobby(), Alice);
 
-        var options = Render(ctx, Lobby(), Alice).FindAll(".bot-option option").Select(o => o.GetAttribute("value") ?? "");
+        var levels = panel.FindAll(".bot-option optgroup[label=Levels] option").Select(o => o.GetAttribute("value") ?? "");
+        var personas = panel.FindAll(".bot-option optgroup[label=Personas] option").Select(o => o.GetAttribute("value") ?? "");
 
-        await Assert.That(options).IsEquivalentTo(Enum.GetNames<BotLevel>());
+        await Assert.That(levels).IsEquivalentTo(Enum.GetNames<BotLevel>().Select(n => $"level:{n}"));
+        await Assert.That(personas).IsEquivalentTo(BotPersona.All.Select(p => $"persona:{p.Id}"));
+    }
+
+    [Test]
+    public async Task The_host_seats_a_persona_under_its_own_name()
+    {
+        using var ctx = new BunitContext();
+        var room = Lobby();
+        var panel = Render(ctx, room, Alice);
+
+        panel.Find(".bot-option select").Change("persona:lou");
+        panel.Find(".bot-option button").Click();
+
+        var bot = room.Players.Single(p => p.IsBot);
+        await Assert.That(bot.Name).IsEqualTo(BotPersona.Lou.Name);
+        await Assert.That(room.BotPersonaOf(bot.Id)).IsEqualTo(BotPersona.Lou);
+        await Assert.That(panel.Markup).Contains(BotPersona.Lou.Tagline);
+    }
+
+    [Test]
+    public async Task A_key_that_is_neither_a_level_nor_a_persona_is_ignored()
+    {
+        using var ctx = new BunitContext();
+        var room = Lobby();
+        var panel = Render(ctx, room, Alice);
+
+        panel.Find(".bot-option select").Change("persona:nobody");
+        panel.Find(".bot-option button").Click();
+
+        await Assert.That(BotLevels(room)).IsEquivalentTo(new BotLevel?[] { BotLevel.Balanced });   // still the default
     }
 
     [Test]

@@ -295,4 +295,18 @@ public class Flip7ViewTests
         await Assert.That(hostView.CanManageBots).IsTrue();
         await Assert.That(Flip7View.Build(room, Bob).CanManageBots).IsFalse();
     }
+
+    [Test]
+    public async Task A_persona_is_a_bot_with_no_level()
+    {
+        var room = new Flip7Room("TEST", _ => [], new Random(42));
+        room.Join(Alice, "Alice");
+        var bot = room.AddPersona(Alice, BotPersona.Viper.Id);
+
+        var seat = Flip7View.Build(room, Alice).Seat(bot)!;
+
+        await Assert.That(seat.IsBot).IsTrue();
+        await Assert.That(seat.Persona).IsEqualTo(BotPersona.Viper);
+        await Assert.That(seat.BotLevel).IsNull();
+    }
 }

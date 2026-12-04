@@ -323,8 +323,37 @@ public sealed partial class Flip7Room : RoomBase
             return;
         }
 
+        DealInWatchers();
         _dealerId = NextDealer();
         StartRound(Round!.RoundNumber + 1);
+    }
+
+    /// <summary>
+    /// Anyone who joined mid-game and is watching takes a seat for the next round, starting from
+    /// zero — Flip 7 is round by round, so there's no reason to make them wait for a whole game.
+    /// Only people who are actually here: not someone sat out, nor anyone whose seat was kept after
+    /// they left, and never past the table's limit.
+    /// </summary>
+    private void DealInWatchers()
+    {
+        var seated = Seated.Count();
+        foreach (var p in Players)
+        {
+            if (seated >= MaxPlayers)
+            {
+                return;
+            }
+
+            if (!p.IsSpectator || p.IsBot || p.HasLeft || !p.IsConnected || p.BenchedForInactivity)
+            {
+                continue;
+            }
+
+            p.IsSpectator = false;
+            _totals.TryAdd(p.Id, 0);
+            seated++;
+            Narrate($"{p.Name} joins the game from 0.", Flip7LogKind.Info);
+        }
     }
 
     public void PlayAgain(Guid callerId)

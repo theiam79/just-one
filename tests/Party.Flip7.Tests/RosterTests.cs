@@ -178,4 +178,65 @@ public class RosterTests
         var error = ExpectRuleError(() => room.Join(Alice, "   "));
         await Assert.That(error.Message).Contains("Enter a name");
     }
+
+    // ---- Watchers join at the next round ----
+
+    [Test]
+    public async Task A_mid_game_joiner_is_dealt_in_next_round_from_zero()
+    {
+        var room = Started3(Num(1), Num(2), Num(3), Num(4), Num(5), Num(6), Num(7));
+        var dave = Guid.NewGuid();
+        room.Join(dave, "Dave");
+        room.PlayerConnected(dave);
+        await Assert.That(room.Players.Single(p => p.Id == dave).IsSpectator).IsTrue();
+
+        room.Stay(Bob);
+        room.Stay(Carol);
+        room.Stay(Alice);
+        room.NextRound(Alice);
+
+        await Assert.That(room.Round!.Order).Contains(dave);
+        await Assert.That(room.Totals[dave]).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task A_watcher_who_is_away_is_not_dealt_in()
+    {
+        var room = Started3(Num(1), Num(2), Num(3), Num(4), Num(5), Num(6), Num(7));
+        var dave = Guid.NewGuid();
+        room.Join(dave, "Dave");   // never connected
+
+        room.Stay(Bob);
+        room.Stay(Carol);
+        room.Stay(Alice);
+        room.NextRound(Alice);
+
+        await Assert.That(room.Round!.Order).DoesNotContain(dave);
+    }
+
+    [Test]
+    public async Task A_player_sat_out_is_not_dealt_back_in_by_the_next_round()
+    {
+        var room = Started3(Num(1), Num(2), Num(3), Num(4), Num(5), Num(6), Num(7));
+        room.BenchPlayer(Alice, Carol);   // still connected: sat out at the screen
+
+        room.Stay(Bob);
+        room.Stay(Alice);
+        room.NextRound(Alice);
+
+        await Assert.That(room.Round!.Order).DoesNotContain(Carol);
+    }
+
+    [Test]
+    public async Task Someone_who_left_mid_game_is_not_dealt_back_in()
+    {
+        var room = Started3(Num(1), Num(2), Num(3), Num(4), Num(5), Num(6), Num(7));
+        room.Stay(Bob);
+        room.Stay(Carol);
+        room.Stay(Alice);
+        room.Leave(Carol);   // still connected, but gone
+        room.NextRound(Alice);
+
+        await Assert.That(room.Round!.Order).DoesNotContain(Carol);
+    }
 }

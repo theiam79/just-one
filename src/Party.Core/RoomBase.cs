@@ -126,6 +126,7 @@ public abstract class RoomBase(string code)
         var existing = _players.FirstOrDefault(p => p.Id == id);
         if (existing is not null)
         {
+            existing.HasLeft = false;   // they've come back to the seat they left
             if (name.Length > 0)
             {
                 existing.Name = name;
@@ -211,6 +212,7 @@ public abstract class RoomBase(string code)
         {
             // Mid-game: keep the seat (scores still point at it) but stop expecting anything.
             player.IsSpectator = true;
+            player.HasLeft = true;
             OnPlayerSidelined(id);
         }
 
@@ -349,6 +351,7 @@ public abstract class RoomBase(string code)
             p.IsSpectator = seated >= MaxSeats;
             p.BenchedForInactivity = false;
             p.SatOutWhilePresent = false;
+            p.HasLeft = false;
             if (!p.IsSpectator)
             {
                 seated++;

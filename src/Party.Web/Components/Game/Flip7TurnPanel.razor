@@ -83,10 +83,21 @@
        for you, so you can always switch it back off. *@
     @if (!View.IAmSpectator && Me is { Status: RoundStatus.Active })
     {
-        <label class="autohit" title="While you hold a Second Chance, cards are taken for you — a bust just spends it">
-            <input type="checkbox" checked="@View.AutoHitSecondChance" @onchange="ToggleAutoHit" />
-            <span>Auto-hit while I hold a Second Chance ♻</span>
-        </label>
+        <div class="autoplay" title="Play your turns for you. Cards it draws that need a target still wait for you.">
+            <label for="autoplay-mode">Auto-play</label>
+            <select id="autoplay-mode" value="@View.AutoPlay.Mode" @onchange="ChangeMode">
+                <option value="@AutoPlayMode.Off">Off</option>
+                <option value="@AutoPlayMode.WhileSecondChance">While I hold a Second Chance ♻</option>
+                <option value="@AutoPlayMode.Always">Always hit (yolo)</option>
+                <option value="@AutoPlayMode.UntilCards">Until I have N numbers, then stay</option>
+                <option value="@AutoPlayMode.UntilScore">Until I score X, then stay</option>
+            </select>
+            @if (TargetRange is var (min, max))
+            {
+                <input type="number" class="autoplay-target" aria-label="Target"
+                       min="@min" max="@max" value="@View.AutoPlay.Target" @onchange="ChangeTarget" />
+            }
+        </div>
     }
 </div>
 
@@ -106,8 +117,45 @@
             : "Flip Three — they take the next three cards, one at a time.",
     };
 
-    private void ToggleAutoHit(ChangeEventArgs e) =>
-        Act(r => r.SetAutoHitSecondChance(View.MyId, e.Value is true));
+    /// <summary>Where a newly picked "until" mode starts: a middling line, not a reckless one.</summary>
+    private const int DefaultCardTarget = 5;
+    private const int DefaultScoreTarget = 25;
+
+    /// <summary>The allowed targets for the current mode, or null when it takes none.</summary>
+    private (int Min, int Max)? TargetRange => View.AutoPlay.Mode switch
+    {
+        AutoPlayMode.UntilCards => (Flip7AutoPlay.MinCardTarget, Flip7AutoPlay.MaxCardTarget),
+        AutoPlayMode.UntilScore => (Flip7AutoPlay.MinScoreTarget, Flip7AutoPlay.MaxScoreTarget),
+        _ => null,
+    };
+
+    private void ChangeMode(ChangeEventArgs e)
+    {
+        if (!Enum.TryParse<AutoPlayMode>(e.Value as string, out var mode) || mode == View.AutoPlay.Mode)
+        {
+            return;
+        }
+
+        var target = mode switch
+        {
+            AutoPlayMode.UntilCards => DefaultCardTarget,
+            AutoPlayMode.UntilScore => DefaultScoreTarget,
+            _ => 0,
+        };
+        Act(r => r.SetAutoPlay(View.MyId, new AutoPlayPreference(mode, target)));
+    }
+
+    /// <summary>Clamps rather than rejects, so a typo snaps to the nearest target instead of erroring.</summary>
+    private void ChangeTarget(ChangeEventArgs e)
+    {
+        if (TargetRange is not var (min, max) || !int.TryParse(e.Value as string, out var target))
+        {
+            return;
+        }
+
+        var preference = View.AutoPlay with { Target = Math.Clamp(target, min, max) };
+        Act(r => r.SetAutoPlay(View.MyId, preference));
+    }
 
     /// <summary>What an onlooker is watching get placed — no hidden information here.</summary>
     private string PlacingDescription => View.PlacingCard switch

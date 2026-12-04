@@ -36,8 +36,8 @@ public sealed class Flip7Room : RoomBase
     /// <summary>Each finished round's points by player, oldest round first — the scorecard's data.</summary>
     private readonly List<Dictionary<Guid, int>> _roundScores = [];
 
-    /// <summary>Players who've asked to auto-hit while they hold a Second Chance. A sticky preference.</summary>
-    private readonly HashSet<Guid> _autoHitSecondChance = [];
+    /// <summary>Players who've asked for their turns to be played for them, and how. A sticky preference.</summary>
+    private readonly Dictionary<Guid, AutoPlayPreference> _autoPlay = [];
 
     /// <summary>Decisions the round is blocked on, oldest first.</summary>
     private readonly Queue<PendingChoice> _choices = new();
@@ -146,28 +146,40 @@ public sealed class Flip7Room : RoomBase
 
     // ---- Game flow ----
 
-    /// <summary>Whether this player has the auto-hit-on-Second-Chance preference on.</summary>
-    public bool AutoHitsSecondChance(Guid id) => _autoHitSecondChance.Contains(id);
+    /// <summary>This player's auto-play preference; <see cref="AutoPlayPreference.Off"/> unless they've set one.</summary>
+    public AutoPlayPreference AutoPlayFor(Guid id) => _autoPlay.GetValueOrDefault(id, AutoPlayPreference.Off);
 
     /// <summary>
-    /// A personal preference: while this player holds a Second Chance, take cards for them on their
-    /// turn rather than wait — a bust just spends the Second Chance, so the run is safe until then,
-    /// and it stops the moment they no longer hold one. Any player sets their own; it sticks across
-    /// rounds and games.
+    /// A personal preference for how this player's turns are played for them. See
+    /// <see cref="AutoPlayMode"/>: hit while a Second Chance covers them, hit no matter what, or hit
+    /// to a number-card or score target and then stay. Any player sets their own; it is private,
+    /// and it sticks across rounds and games. Action cards it draws still wait for them to place.
     /// </summary>
-    public void SetAutoHitSecondChance(Guid callerId, bool on)
+    public void SetAutoPlay(Guid callerId, AutoPlayPreference preference)
     {
         GetPlayer(callerId);   // must be in the room to set a preference in it
-        if (on)
+        if (!Flip7AutoPlay.IsValid(preference))
         {
-            _autoHitSecondChance.Add(callerId);
+            throw new GameRuleException(preference.Mode switch
+            {
+                AutoPlayMode.UntilCards =>
+                    $"Pick a target of {Flip7AutoPlay.MinCardTarget}–{Flip7AutoPlay.MaxCardTarget} number cards.",
+                AutoPlayMode.UntilScore =>
+                    $"Pick a target score of {Flip7AutoPlay.MinScoreTarget}–{Flip7AutoPlay.MaxScoreTarget}.",
+                _ => "That isn't an auto-play option.",
+            });
+        }
+
+        if (preference.Mode is AutoPlayMode.Off)
+        {
+            _autoPlay.Remove(callerId);
         }
         else
         {
-            _autoHitSecondChance.Remove(callerId);
+            _autoPlay[callerId] = preference;
         }
 
-        Pump();   // if it's their turn now and they're covered, start straight away
+        Pump();   // if it's their turn now, start straight away
     }
 
     /// <summary>
@@ -258,17 +270,22 @@ public sealed class Flip7Room : RoomBase
     public void Stay(Guid callerId)
     {
         RequireTurn(callerId);
-        var hand = Round![callerId];
-        if (hand.Tableau.IsEmpty)
+        if (Round![callerId].Tableau.IsEmpty)
         {
             // "You may Stay as long as you have a card in front of you."
             throw new GameRuleException("You need a card in front of you before you can stay.");
         }
 
-        hand.Status = RoundStatus.Stayed;
-        Narrate($"{Name(callerId)} stays.", Flip7LogKind.Stay);
-        _turnSpent = true;
+        StayFor(callerId);
         Pump();
+    }
+
+    /// <summary>Banks this player's line and spends their turn — a manual or an auto-played stay alike.</summary>
+    private void StayFor(Guid id)
+    {
+        Round![id].Status = RoundStatus.Stayed;
+        Narrate($"{Name(id)} stays.", Flip7LogKind.Stay);
+        _turnSpent = true;
     }
 
     /// <summary>Answers whatever <see cref="PendingChoice"/> is blocking the round.</summary>
@@ -440,21 +457,25 @@ public sealed class Flip7Room : RoomBase
                 continue;
             }
 
-            // They asked to keep hitting while a held Second Chance covers them: take a card
-            // rather than wait. A bust just spends the Second Chance, so this stops on its own
-            // the moment they no longer hold one.
-            if (_autoHitSecondChance.Contains(current) && Round[current].Tableau.HasSecondChance)
+            // They asked for their turns to be played for them. Each hit is the same one-card go a
+            // manual Hit is; a stay reads exactly like a manual one, so the preference stays private.
+            switch (Flip7AutoPlay.Decide(AutoPlayFor(current), Round[current].Tableau))
             {
-                var card = Draw();
-                if (card is null)
-                {
-                    ExhaustRound();
-                    return;
-                }
+                case AutoPlayDecision.Hit:
+                    var card = Draw();
+                    if (card is null)
+                    {
+                        ExhaustRound();
+                        return;
+                    }
 
-                Give(current, card);
-                _turnSpent = true;
-                continue;
+                    Give(current, card);
+                    _turnSpent = true;
+                    continue;
+
+                case AutoPlayDecision.Stay:
+                    StayFor(current);
+                    continue;
             }
 
             return;

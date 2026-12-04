@@ -245,29 +245,70 @@ public class Flip7TurnPanelTests
         await Assert.That(Render(ctx, room, Carol).Markup).Contains("You were frozen on 2");
     }
 
-    [Test]
-    public async Task An_active_player_gets_the_auto_hit_toggle_reflecting_their_preference()
-    {
-        using var ctx = new BunitContext();
-        var room = Room(new NumberCard(5), new NumberCard(1), new NumberCard(2));   // Bob is up, active
+    // ---- Auto-play: a private preference, shown to anyone still in the round ----
+    // These act on Carol, who isn't up, so setting a mode doesn't play a turn underneath the test.
 
-        await Assert.That(Render(ctx, room, Bob).Find(".autohit input").HasAttribute("checked")).IsFalse();
-
-        room.SetAutoHitSecondChance(Bob, true);
-        await Assert.That(Render(ctx, room, Bob).Find(".autohit input").HasAttribute("checked")).IsTrue();
-    }
+    private static IRenderedComponent<Flip7TurnPanel> RenderLive(BunitContext ctx, Flip7Room room, Guid viewer) =>
+        ctx.Render<Flip7TurnPanel>(p => p
+            .Add(x => x.View, Flip7View.Build(room, viewer))
+            .Add(x => x.Act, a => a(room)));
 
     [Test]
-    public async Task Ticking_the_toggle_sets_the_preference()
+    public async Task The_auto_play_picker_starts_off_with_no_target_box()
     {
         using var ctx = new BunitContext();
         var room = Room(new NumberCard(5), new NumberCard(1), new NumberCard(2));
-        var panel = ctx.Render<Flip7TurnPanel>(p => p
-            .Add(x => x.View, Flip7View.Build(room, Bob))
-            .Add(x => x.Act, a => a(room)));
+        var panel = Render(ctx, room, Carol);
 
-        panel.Find(".autohit input").Change(true);
+        await Assert.That(panel.Find(".autoplay select").GetAttribute("value")).IsEqualTo("Off");
+        await Assert.That(panel.FindAll(".autoplay-target")).IsEmpty();
+    }
 
-        await Assert.That(room.AutoHitsSecondChance(Bob)).IsTrue();
+    [Test]
+    public async Task The_picker_reflects_a_target_mode_and_its_target()
+    {
+        using var ctx = new BunitContext();
+        var room = Room(new NumberCard(5), new NumberCard(1), new NumberCard(2));
+        room.SetAutoPlay(Carol, new AutoPlayPreference(AutoPlayMode.UntilScore, 30));
+        var panel = Render(ctx, room, Carol);
+
+        await Assert.That(panel.Find(".autoplay select").GetAttribute("value")).IsEqualTo("UntilScore");
+        await Assert.That(panel.Find(".autoplay-target").GetAttribute("value")).IsEqualTo("30");
+        await Assert.That(panel.Find(".autoplay-target").GetAttribute("max")).IsEqualTo($"{Flip7AutoPlay.MaxScoreTarget}");
+    }
+
+    [Test]
+    public async Task Picking_yolo_sets_always_hit()
+    {
+        using var ctx = new BunitContext();
+        var room = Room(new NumberCard(5), new NumberCard(1), new NumberCard(2));
+
+        RenderLive(ctx, room, Carol).Find(".autoplay select").Change("Always");
+
+        await Assert.That(room.AutoPlayFor(Carol)).IsEqualTo(new AutoPlayPreference(AutoPlayMode.Always));
+    }
+
+    [Test]
+    public async Task Picking_a_target_mode_starts_from_a_middling_target()
+    {
+        using var ctx = new BunitContext();
+        var room = Room(new NumberCard(5), new NumberCard(1), new NumberCard(2));
+
+        RenderLive(ctx, room, Carol).Find(".autoplay select").Change("UntilCards");
+
+        await Assert.That(room.AutoPlayFor(Carol)).IsEqualTo(new AutoPlayPreference(AutoPlayMode.UntilCards, 5));
+    }
+
+    [Test]
+    public async Task A_target_typed_out_of_range_snaps_to_the_limit()
+    {
+        using var ctx = new BunitContext();
+        var room = Room(new NumberCard(5), new NumberCard(1), new NumberCard(2));
+        room.SetAutoPlay(Carol, new AutoPlayPreference(AutoPlayMode.UntilCards, 5));
+
+        RenderLive(ctx, room, Carol).Find(".autoplay-target").Change("9");
+
+        await Assert.That(room.AutoPlayFor(Carol))
+            .IsEqualTo(new AutoPlayPreference(AutoPlayMode.UntilCards, Flip7AutoPlay.MaxCardTarget));
     }
 }

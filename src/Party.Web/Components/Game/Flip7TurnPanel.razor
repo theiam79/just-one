@@ -54,7 +54,14 @@
     else if (View.IAmSpectator)
     {
         <h2>Round @View.RoundNumber</h2>
-        <p class="waiting">You're watching this one — you'll be dealt in next game.</p>
+        @if (Me is { IsBenched: true })
+        {
+            <p class="waiting">You're sitting out — say you're back in the player list to be dealt in again.</p>
+        }
+        else
+        {
+            <p class="waiting">You're watching this one — you'll be dealt in next round, starting from 0.</p>
+        }
     }
     else
     {

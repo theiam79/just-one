@@ -36,6 +36,12 @@ public sealed class Player
     /// </summary>
     public bool SatOutWhilePresent { get; set; }
 
+    /// <summary>
+    /// Left mid-game. The seat is kept as a spectator so scores and history still resolve, but
+    /// they've gone: nothing should deal them back in.
+    /// </summary>
+    public bool HasLeft { get; set; }
+
     /// <summary>Number of live circuits (browser tabs) for this player; maintained by the web layer.</summary>
     public int ConnectionCount { get; set; }
 

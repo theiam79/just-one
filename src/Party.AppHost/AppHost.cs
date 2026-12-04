@@ -1,6 +1,6 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
-var web = builder.AddProject<Projects.Party_Web>("web")
+var web = builder.AddDotnetProject("web", "../Party.Web/Party.Web.csproj")
     .WithExternalHttpEndpoints();
 
 // Public access for remote players: a Microsoft dev tunnel in front of the game's

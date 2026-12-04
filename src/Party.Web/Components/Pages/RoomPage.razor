@@ -88,8 +88,18 @@ else
             return;
         }
 
-        _playerId = Guid.Parse(await JS.InvokeAsync<string>("party.getOrCreatePlayerId"));
-        _name = await JS.InvokeAsync<string>("party.getName");
+        try
+        {
+            _playerId = Guid.Parse(await JS.InvokeAsync<string>("party.getOrCreatePlayerId"));
+            _name = await JS.InvokeAsync<string>("party.getName");
+        }
+        catch (JSException)
+        {
+            // Storage unavailable: play under a one-off identity (lost on reload) and ask for a
+            // name, rather than tearing down the circuit.
+            _playerId = Guid.NewGuid();
+            _name = "";
+        }
 
         if (!Rooms.TryGetRoom(Code, out _handle))
         {
@@ -142,7 +152,15 @@ else
         }
 
         _name = _name.Trim();
-        await JS.InvokeVoidAsync("party.setName", _name);
+        try
+        {
+            await JS.InvokeVoidAsync("party.setName", _name);
+        }
+        catch (JSException)
+        {
+            // The name still applies in this room; it just won't be remembered.
+        }
+
         _error = null;
         _needName = false;
     }

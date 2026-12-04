@@ -53,7 +53,15 @@
     private async Task Copy()
     {
         var link = Nav.ToAbsoluteUri($"/room/{Code}").ToString();
-        _copied = await JS.InvokeAsync<bool>("party.copyText", link);
+        try
+        {
+            _copied = await JS.InvokeAsync<bool>("party.copyText", link);
+        }
+        catch (JSException)
+        {
+            _copied = false;
+        }
+
         if (_copied)
         {
             _ = ForgetLater();

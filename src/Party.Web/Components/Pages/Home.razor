@@ -58,7 +58,15 @@
             return;
         }
 
-        _name = await JS.InvokeAsync<string>("party.getName");
+        try
+        {
+            _name = await JS.InvokeAsync<string>("party.getName");
+        }
+        catch (JSException)
+        {
+            // No remembered name; the player just types one.
+        }
+
         StateHasChanged();
     }
 
@@ -98,7 +106,15 @@
         }
 
         _error = null;
-        await JS.InvokeVoidAsync("party.setName", _name.Trim());
+        try
+        {
+            await JS.InvokeVoidAsync("party.setName", _name.Trim());
+        }
+        catch (JSException)
+        {
+            // The name still applies for this visit; it just won't be remembered.
+        }
+
         return true;
     }
 }

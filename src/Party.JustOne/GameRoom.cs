@@ -395,7 +395,26 @@ public sealed class GameRoom : RoomBase
         }
 
         AdvanceGuesser();
+        DealInWatchers();
         StartRound(Round!.RoundNumber + 1);
+    }
+
+    /// <summary>
+    /// Seats anyone who joined mid-game. They write clues from this round on, and they go to the
+    /// back of the guessing line: seated just before the next guesser, so the rotation reaches
+    /// everyone already playing before it reaches them. Several joiners queue in arrival order.
+    /// </summary>
+    private void DealInWatchers()
+    {
+        var nextGuesser = Players[_guesserIndex].Id;
+        foreach (var p in Players.Where(IsWaitingToJoin).ToList())
+        {
+            p.IsSpectator = false;
+            MoveSeatBefore(p.Id, nextGuesser);
+            Narrate($"{p.Name} joins the game.");
+        }
+
+        _guesserIndex = Players.ToList().FindIndex(p => p.Id == nextGuesser);
     }
 
     public void PlayAgain(Guid callerId)

@@ -72,6 +72,10 @@
             </div>
 
             <div class="f7seat-foot">
+                @if (p.NumberCount > 0)
+                {
+                    <span class="f7count" title="Number cards toward Flip 7">@p.NumberCount/@Flip7Rules.Flip7Count</span>
+                }
                 @if (p.Status == RoundStatus.Busted)
                 {
                     <span class="f7round bad">0 this round</span>

@@ -211,6 +211,17 @@ public class Flip7TableTests
     }
 
     [Test]
+    public async Task Each_seat_counts_its_numbers_toward_flip_7()
+    {
+        using var ctx = new BunitContext();
+        var room = Room(new NumberCard(7), new NumberCard(2), new NumberCard(3),
+                        new ModifierCard(ModifierKind.Times2));
+        room.Hit(Bob);   // Bob: 7, ×2 — the modifier doesn't count
+
+        await Assert.That(Seat(Render(ctx, room, Alice), "Bob").QuerySelector(".f7count")!.TextContent).IsEqualTo("1/7");
+    }
+
+    [Test]
     public async Task Whose_go_it_is_is_marked()
     {
         using var ctx = new BunitContext();

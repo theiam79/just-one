@@ -468,7 +468,8 @@ button.clue-card:disabled { cursor: default; }
 }
 
 .f7seat-head { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
-.f7seat-foot { min-height: 1rem; }
+.f7seat-foot { min-height: 1rem; display: flex; align-items: baseline; gap: 0.5rem; }
+.f7count { font-size: 0.75rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 .f7total { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
 .f7round { color: var(--muted); font-size: 0.75rem; }

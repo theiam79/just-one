@@ -28,6 +28,26 @@
                 : $"Each turn auto-stays after {View.TurnTimerSeconds}s (or takes a card if you've none yet).")
         </p>
 
+        <div class="bot-option">
+            <span class="timer-option-label">Bots</span>
+            <select aria-label="Bot" value="@_bot" @onchange="PickBot">
+                <optgroup label="Levels">
+                    @foreach (var level in BotLevels.All)
+                    {
+                        <option value="@BotLevels.Key(level)">@BotLevels.Label(level)</option>
+                    }
+                </optgroup>
+                <optgroup label="Personas">
+                    @foreach (var persona in BotPersona.All)
+                    {
+                        <option value="@BotLevels.Key(persona)">@persona.Emoji @persona.Name</option>
+                    }
+                </optgroup>
+            </select>
+            <button class="btn tiny" disabled="@View.IsFull" @onclick="AddBot">Add bot</button>
+        </div>
+        <p class="hint">@BotLevels.Describe(_bot) Bots fill seats, so you can play with fewer people.</p>
+
         <button class="btn primary big" disabled="@(Seated < Flip7Room.MinPlayers)"
                 @onclick="() => Act(r => r.StartGame(View.MyId))">
             Start game
@@ -56,4 +76,28 @@
     private int Decks => Flip7Deck.DecksFor(Seated);
 
     private static readonly int[] TimerChoices = [0, 15, 30, 45];
+
+    /// <summary>The picked bot as a <see cref="BotLevels.Key(BotLevel)"/> — a level or a persona.</summary>
+    private string _bot = BotLevels.Key(BotLevel.Balanced);
+
+    private void PickBot(ChangeEventArgs e)
+    {
+        if (e.Value is string key && BotLevels.Parse(key) is not null)
+        {
+            _bot = key;
+        }
+    }
+
+    private void AddBot()
+    {
+        switch (BotLevels.Parse(_bot))
+        {
+            case BotPersona persona:
+                Act(r => r.AddPersona(View.MyId, persona.Id));
+                break;
+            case BotLevel level:
+                Act(r => r.AddBot(View.MyId, level));
+                break;
+        }
+    }
 }

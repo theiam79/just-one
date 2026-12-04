@@ -276,4 +276,21 @@ public class RoomManagerTests
         await Assert.That(manager.CreateRoom(GameType.Flip7)).IsTypeOf<RoomHandle<Flip7Room>>();
         await Assert.That(manager.CreateRoom(GameType.CockroachPoker)).IsTypeOf<RoomHandle<CockroachPokerRoom>>();
     }
+
+    [Test]
+    public async Task Switching_games_leaves_the_bots_behind()
+    {
+        var manager = new RoomManager();
+        var flip7 = (RoomHandle<Flip7Room>)manager.CreateRoom(GameType.Flip7);
+        flip7.Mutate(r =>
+        {
+            r.Join(Alice, "Alice");
+            r.AddBot(Alice, BotLevel.Shark);
+            r.Join(Bob, "Bob");
+        });
+
+        var switched = manager.SwitchGame(flip7.Code, GameType.JustOne, Alice);
+
+        await Assert.That(switched!.SnapshotPlayers().Select(p => p.Id)).IsEquivalentTo(new[] { Alice, Bob });
+    }
 }

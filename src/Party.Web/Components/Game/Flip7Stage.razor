@@ -79,6 +79,22 @@ else
                     OnBench="@(id => Act(r => r.BenchPlayer(_view.MyId, id)))">
             <Badges Context="seat">
                 @{ var p = _view.Seat(seat.Id); }
+                @if (p is { IsBot: true })
+                {
+                    @if (p.Persona is { } persona)
+                    {
+                        <span class="badge soft" title="@persona.Tagline">@persona.Emoji @persona.Style</span>
+                    }
+                    else if (p.BotLevel is { } level)
+                    {
+                        <span class="badge soft" title="@BotLevels.Describe(level)">@BotLevels.Label(level)</span>
+                    }
+                    @if (_view.CanManageBots)
+                    {
+                        <button class="btn tiny" title="Take this bot off the table"
+                                @onclick="() => Act(r => r.RemoveBot(_view.MyId, p.Id))">remove</button>
+                    }
+                }
                 @if (p is not null && _view.Phase is not Flip7Phase.Lobby && !p.IsSpectator)
                 {
                     @if (p.Id == _view.Flip7PlayerId)

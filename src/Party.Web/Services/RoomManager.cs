@@ -7,9 +7,10 @@ using Party.JustOne;
 
 namespace Party.Web.Services;
 
-public sealed class RoomManager
+public sealed class RoomManager(TimeProvider? time = null, TimeSpan? botMoveDelay = null)
 {
     private readonly ConcurrentDictionary<string, RoomHandle> _rooms = new(StringComparer.OrdinalIgnoreCase);
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
 
     /// <summary>
     /// One code space across every game: a player types a code and lands in whichever game it
@@ -28,13 +29,20 @@ public sealed class RoomManager
         }
     }
 
-    private static RoomHandle CreateHandle(string code, GameType game) => game switch
+    private RoomHandle CreateHandle(string code, GameType game) => game switch
     {
         GameType.CockroachPoker => new RoomHandle<CockroachPokerRoom>(code, game, CockroachPokerRoom.Standard(code, Random.Shared)),
-        GameType.Flip7 => new RoomHandle<Flip7Room>(code, game, Flip7Room.Standard(code, Random.Shared)),
+        GameType.Flip7 => WithBots(new RoomHandle<Flip7Room>(code, game, Flip7Room.Standard(code, Random.Shared))),
         GameType.JustOne => new RoomHandle<GameRoom>(code, game, new GameRoom(code, WordList.Words, Random.Shared)),
         _ => throw new ArgumentOutOfRangeException(nameof(game)),
     };
+
+    /// <summary>Flip 7 seats bots, so its rooms get a driver to play them. It lives as long as the handle.</summary>
+    private RoomHandle<Flip7Room> WithBots(RoomHandle<Flip7Room> handle)
+    {
+        _ = new BotDriver(handle, _time, botMoveDelay);
+        return handle;
+    }
 
     /// <summary>
     /// Switches a room to a different game, keeping the code and the players. Host-only. The new

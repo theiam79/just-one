@@ -156,13 +156,33 @@ public abstract class RoomBase(string code)
     }
 
     /// <summary>
+    /// Seats a computer-controlled player. The game decides when that's allowed and drives the
+    /// seat itself; this only enforces what every seat obeys — the table's size.
+    /// </summary>
+    protected Player AddBotSeat(Guid id, string name)
+    {
+        if (_players.Count >= MaxSeats)
+        {
+            throw new GameRuleException($"This room is full ({MaxSeats} players max).");
+        }
+
+        var bot = new Player { Id = id, Name = name, IsBot = true, IsSpectator = !DealsInNewPlayers };
+        _players.Add(bot);
+        return bot;
+    }
+
+    /// <summary>Whether any real person is here to watch. Bots wait for one rather than play to an empty room.</summary>
+    protected bool AnyHumanConnected => _players.Any(p => !p.IsBot && p.IsConnected);
+
+    /// <summary>
     /// Takes on an existing roster when a room switches games: the same people, the same host, a
     /// clean slate otherwise. Seats up to this game's limit; anyone over it watches until a seat
     /// frees. Connection is re-established as each player's circuit re-opens on the new game.
     /// </summary>
     public void AdoptRoster(IReadOnlyList<Player> incoming)
     {
-        foreach (var p in incoming)
+        // Bots belong to the game that seated them; the next game may not know how to play them.
+        foreach (var p in incoming.Where(p => !p.IsBot))
         {
             var seated = DealsInNewPlayers && _players.Count(q => !q.IsSpectator) < MaxSeats;
             _players.Add(new Player
@@ -197,7 +217,8 @@ public abstract class RoomBase(string code)
         if (player.IsHost)
         {
             player.IsHost = false;
-            var next = _players.FirstOrDefault(p => !p.IsSpectator) ?? _players.FirstOrDefault();
+            // Never a bot: it can't press anything a host needs to press.
+            var next = _players.FirstOrDefault(p => !p.IsSpectator && !p.IsBot) ?? _players.FirstOrDefault(p => !p.IsBot);
             if (next is not null)
             {
                 next.IsHost = true;
@@ -215,6 +236,11 @@ public abstract class RoomBase(string code)
         RequireHostPowers(callerId);
         var player = _players.FirstOrDefault(p => p.Id == targetId)
             ?? throw new GameRuleException("That player isn't in this room.");
+
+        if (player.IsBot)
+        {
+            throw new GameRuleException("Bots are never away — remove it in the lobby instead.");
+        }
 
         if (player.IsConnected)
         {

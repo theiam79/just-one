@@ -12,7 +12,7 @@ namespace Party.Flip7;
 /// after every input it advances — dealing, flipping, resolving action cards — until it genuinely
 /// needs a human again, or the round ends.
 /// </remarks>
-public sealed class Flip7Room : RoomBase
+public sealed partial class Flip7Room : RoomBase
 {
     public const int MinPlayers = 3;
 
@@ -234,6 +234,7 @@ public sealed class Flip7Room : RoomBase
         var seats = Seats();
         _deck.Clear();
         _discard.Clear();
+        _decks = Flip7Deck.DecksFor(seats.Count);
         foreach (var card in _deckFactory(seats.Count))
         {
             _deck.Enqueue(card);
@@ -348,6 +349,7 @@ public sealed class Flip7Room : RoomBase
     /// </summary>
     private void Pump()
     {
+        _awaitingBot = null;
         if (Phase is not (Flip7Phase.Dealing or Flip7Phase.Turns))
         {
             return;
@@ -373,6 +375,13 @@ public sealed class Flip7Room : RoomBase
                 {
                     _discard.Add(_choices.Dequeue().Card);
                     continue;
+                }
+
+                // A bot's choice waits for the bot driver, so people can follow along.
+                if (IsBot(head.ChooserId))
+                {
+                    _awaitingBot = head.ChooserId;
+                    return;
                 }
 
                 // Nobody else can act until this is answered, so a dropped player would stall
@@ -449,6 +458,13 @@ public sealed class Flip7Room : RoomBase
             {
                 AdvanceTurn();
                 continue;
+            }
+
+            // A bot is never connected but never away either: its go waits for the bot driver.
+            if (IsBot(current))
+            {
+                _awaitingBot = current;
+                return;
             }
 
             if (!IsConnected(current))
@@ -789,6 +805,7 @@ public sealed class Flip7Room : RoomBase
         _toResolve.Clear();
         _flipThree = null;
         _dealIndex = 0;
+        RollBotMoods();
         _turnIndex = -1;
         _turnSpent = false;
 

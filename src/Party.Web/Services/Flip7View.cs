@@ -17,8 +17,12 @@ public sealed record Flip7PlayerView(
     IReadOnlyList<Card> Line,
     IReadOnlyList<Card> SpentLine,
     int RoundScore,
-    int Total)
+    int Total,
+    BotLevel? BotLevel = null)
 {
+    /// <summary>A computer player. <see cref="BotLevel"/> is the level the host picked, never what a Random or Wildcard rolled.</summary>
+    public bool IsBot => BotLevel is not null;
+
     /// <summary>Held, and worth nothing until it cancels a bust.</summary>
     public bool HasSecondChance => Line.Any(c => c is ActionCard { Kind: ActionKind.SecondChance });
 
@@ -100,7 +104,13 @@ public sealed record Flip7View
 
     /// <summary>The seats, as the shared player list wants them.</summary>
     public IReadOnlyList<RosterEntry> Roster =>
-        [.. Players.Select(p => new RosterEntry(p.Id, p.Name, p.IsHost, p.IsConnected, p.IsSpectator, p.IsBenched))];
+        [.. Players.Select(p => new RosterEntry(p.Id, p.Name, p.IsHost, p.IsConnected, p.IsSpectator, p.IsBenched, p.IsBot))];
+
+    /// <summary>The host may seat and unseat bots, in the lobby only.</summary>
+    public bool CanManageBots => HasHostPowers && Phase is Flip7Phase.Lobby;
+
+    /// <summary>Every seat taken — no room for another bot.</summary>
+    public bool IsFull => Players.Count >= Flip7Room.MaxPlayers;
 
     public Flip7PlayerView? Seat(Guid id) => Players.FirstOrDefault(p => p.Id == id);
 
@@ -130,7 +140,8 @@ public sealed record Flip7View
                     line,
                     spent,
                     hand is null ? 0 : Flip7Rules.Score(hand.Tableau, !hand.Scores),
-                    room.Totals.GetValueOrDefault(p.Id));
+                    room.Totals.GetValueOrDefault(p.Id),
+                    room.BotLevelOf(p.Id));
             })
             .ToList();
 

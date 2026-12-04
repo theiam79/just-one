@@ -21,7 +21,8 @@ public class PlayerListTests
         bool host = false,
         bool connected = true,
         bool spectator = false,
-        bool benched = false) => new(id, name, host, connected, spectator, benched);
+        bool benched = false,
+        bool bot = false) => new(id, name, host, connected, spectator, benched, bot);
 
     private static IRenderedComponent<PlayerList> Render(
         BunitContext ctx,
@@ -190,5 +191,19 @@ public class PlayerListTests
 
         await Assert.That(Row(list, "Bob").QuerySelector(".you")).IsNotNull();
         await Assert.That(Row(list, "Alice").QuerySelector(".you")).IsNull();
+    }
+
+    [Test]
+    public async Task A_bot_is_marked_as_one_and_never_looks_away_or_gets_sat_out()
+    {
+        using var ctx = new BunitContext();
+        var bot = Guid.Parse("00000000-0000-0000-0000-0000000000b1");
+        var list = Render(ctx, [Seat(Alice, "Alice", host: true), Seat(bot, "Chip", connected: false, bot: true)], Alice, hostPowers: true);
+
+        var row = Row(list, "Chip");
+        await Assert.That(row.QuerySelector(".bot-mark")).IsNotNull();
+        await Assert.That(row.QuerySelector(".dot")).IsNull();
+        await Assert.That(row.ClassList.Contains("away")).IsFalse();
+        await Assert.That(row.TextContent).DoesNotContain("sit out");
     }
 }

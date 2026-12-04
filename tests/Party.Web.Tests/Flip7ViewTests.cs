@@ -274,4 +274,25 @@ public class Flip7ViewTests
         await Assert.That(roster.Single(r => r.Id == Alice).IsHost).IsTrue();
         await Assert.That(roster.Single(r => r.Id == Carol).IsConnected).IsFalse();
     }
+
+    [Test]
+    public async Task Bots_show_the_level_the_host_picked_and_only_the_host_manages_them_in_the_lobby()
+    {
+        var room = new Flip7Room("TEST", _ => [], new Random(42));
+        room.Join(Alice, "Alice");
+        room.Join(Bob, "Bob");
+        room.PlayerConnected(Alice);
+        room.PlayerConnected(Bob);
+        var bot = room.AddBot(Alice, BotLevel.Random);
+
+        var hostView = Flip7View.Build(room, Alice);
+        var seat = hostView.Seat(bot)!;
+
+        await Assert.That(seat.IsBot).IsTrue();
+        await Assert.That(seat.BotLevel).IsEqualTo(BotLevel.Random);   // never the level it rolled
+        await Assert.That(hostView.Seat(Alice)!.IsBot).IsFalse();
+        await Assert.That(hostView.Roster.Single(r => r.Id == bot).IsBot).IsTrue();
+        await Assert.That(hostView.CanManageBots).IsTrue();
+        await Assert.That(Flip7View.Build(room, Bob).CanManageBots).IsFalse();
+    }
 }

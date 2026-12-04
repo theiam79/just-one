@@ -5,7 +5,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
-builder.Services.AddSingleton<RoomManager>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton(sp => new RoomManager(sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddHostedService<RoomJanitor>();
 
 var app = builder.Build();

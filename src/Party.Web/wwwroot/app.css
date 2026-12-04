@@ -317,6 +317,7 @@ button.clue-card:disabled { cursor: default; }
 .dot { border-radius: 50%; display: inline-block; height: 0.55rem; width: 0.55rem; }
 .dot.on { background: var(--ok); }
 .dot.off { background: #5a5f76; }
+.bot-mark { font-size: 0.8rem; line-height: 1; }
 
 .badge { font-size: 0.8rem; }
 .badge.soft { color: var(--muted); font-size: 0.75rem; }
@@ -421,6 +422,8 @@ button.clue-card:disabled { cursor: default; }
 .turn-timer.up { border-color: var(--bad); color: var(--bad); }
 
 .autoplay { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.9rem; color: var(--muted); font-size: 0.85rem; }
+.bot-option { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.75rem; }
+.bot-option select,
 .autoplay select {
   background: var(--surface-2);
   border: 1px solid #333a52;
@@ -430,6 +433,7 @@ button.clue-card:disabled { cursor: default; }
   padding: 0.4rem 0.6rem;
   max-width: 100%;
 }
+.bot-option select:focus,
 .autoplay select:focus { outline: 2px solid var(--accent); border-color: transparent; }
 .autoplay .autoplay-target { width: 5rem; font-size: 0.85rem; padding: 0.4rem 0.6rem; }
 

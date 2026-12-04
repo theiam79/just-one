@@ -5,8 +5,16 @@
 <div class="player-list">
     @foreach (var p in Seats)
     {
-        <div class="player @(p.IsConnected ? "" : "away") @(p.Id == MyId ? "me" : "")">
-            <span class="dot @(p.IsConnected ? "on" : "off")" title="@(p.IsConnected ? "connected" : "away")"></span>
+        <div class="player @(p.IsConnected || p.IsBot ? "" : "away") @(p.Id == MyId ? "me" : "")">
+            @if (p.IsBot)
+            {
+                @* Never connected, never away: a bot is just here. *@
+                <span class="bot-mark" title="Computer player">🤖</span>
+            }
+            else
+            {
+                <span class="dot @(p.IsConnected ? "on" : "off")" title="@(p.IsConnected ? "connected" : "away")"></span>
+            }
             <span class="player-name">@p.Name</span>
             @if (p.Id == MyId)
             {
@@ -24,7 +32,7 @@
             {
                 <span class="badge soft" title="Joins next game">watching</span>
             }
-            else if (HasHostPowers && !p.IsConnected && p.Id != MyId)
+            else if (HasHostPowers && !p.IsConnected && !p.IsBot && p.Id != MyId)
             {
                 <button class="btn tiny" title="Sit them out until they reconnect, instead of working around them every round"
                         @onclick="() => OnBench.InvokeAsync(p.Id)">sit out</button>

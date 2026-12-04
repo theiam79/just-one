@@ -28,6 +28,19 @@
                 : $"Each turn auto-stays after {View.TurnTimerSeconds}s (or takes a card if you've none yet).")
         </p>
 
+        <div class="bot-option">
+            <span class="timer-option-label">Bots</span>
+            <select aria-label="Bot level" value="@_botLevel" @onchange="PickLevel">
+                @foreach (var level in BotLevels.All)
+                {
+                    <option value="@level">@BotLevels.Label(level)</option>
+                }
+            </select>
+            <button class="btn tiny" disabled="@View.IsFull"
+                    @onclick="() => Act(r => r.AddBot(View.MyId, _botLevel))">Add bot</button>
+        </div>
+        <p class="hint">@BotLevels.Describe(_botLevel) Bots fill seats, so you can play with fewer people.</p>
+
         <button class="btn primary big" disabled="@(Seated < Flip7Room.MinPlayers)"
                 @onclick="() => Act(r => r.StartGame(View.MyId))">
             Start game
@@ -56,4 +69,14 @@
     private int Decks => Flip7Deck.DecksFor(Seated);
 
     private static readonly int[] TimerChoices = [0, 15, 30, 45];
+
+    private BotLevel _botLevel = BotLevel.Balanced;
+
+    private void PickLevel(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<BotLevel>(e.Value as string, out var level))
+        {
+            _botLevel = level;
+        }
+    }
 }

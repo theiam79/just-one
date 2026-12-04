@@ -15,4 +15,5 @@ public sealed record RosterEntry(
     bool IsHost,
     bool IsConnected,
     bool IsSpectator,
-    bool IsBenched);
+    bool IsBenched,
+    bool IsBot = false);

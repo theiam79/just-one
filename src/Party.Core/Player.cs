@@ -13,6 +13,12 @@ public sealed class Player
     public required string Name { get; set; }
     public bool IsHost { get; set; }
 
+    /// <summary>
+    /// A computer-controlled seat. It never connects, so it is never "away"; it is never handed
+    /// the host's role or sat out; and it doesn't follow the room into a game without bots.
+    /// </summary>
+    public bool IsBot { get; init; }
+
     /// <summary>Joined mid-game; watches until the next game starts.</summary>
     public bool IsSpectator { get; set; }
 

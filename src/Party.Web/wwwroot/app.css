@@ -420,8 +420,18 @@ button.clue-card:disabled { cursor: default; }
 .turn-timer .timer-who { color: var(--muted); font-size: 0.85rem; }
 .turn-timer.up { border-color: var(--bad); color: var(--bad); }
 
-.autohit { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 0.9rem; color: var(--muted); font-size: 0.85rem; cursor: pointer; }
-.autohit input { width: auto; }
+.autoplay { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.9rem; color: var(--muted); font-size: 0.85rem; }
+.autoplay select {
+  background: var(--surface-2);
+  border: 1px solid #333a52;
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 0.85rem;
+  padding: 0.4rem 0.6rem;
+  max-width: 100%;
+}
+.autoplay select:focus { outline: 2px solid var(--accent); border-color: transparent; }
+.autoplay .autoplay-target { width: 5rem; font-size: 0.85rem; padding: 0.4rem 0.6rem; }
 
 .f7actions { display: flex; gap: 0.75rem; }
 .f7actions .btn { flex: 1; }

@@ -29,6 +29,15 @@ public class Flip7CardTests
     }
 
     [Test]
+    public async Task Second_chance_shows_a_heart_like_the_printed_card()
+    {
+        using var ctx = new BunitContext();
+        var card = ctx.Render<Flip7Card>(p => p.Add(x => x.Card, new ActionCard(ActionKind.SecondChance)));
+
+        await Assert.That(card.Find(".f7card").TextContent).IsEqualTo("♥");
+    }
+
+    [Test]
     public async Task A_faded_card_is_marked()
     {
         using var ctx = new BunitContext();

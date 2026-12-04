@@ -181,18 +181,18 @@ public class Flip7TableTests
         room.Hit(Bob);      // Bob draws and holds a Second Chance
         room.Stay(Carol);
         room.Stay(Alice);
-        room.Hit(Bob);      // Bob draws +10 — line is now 5, ♻, +10 in draw order
+        room.Hit(Bob);      // Bob draws +10 — line is now 5, ♥, +10 in draw order
 
         var drawn = Render(ctx, room, Alice);
         await Assert.That(string.Join(",", Seat(drawn, "Bob").QuerySelectorAll(".f7card").Select(c => c.TextContent)))
-            .IsEqualTo("5,♻,+10");
+            .IsEqualTo("5,♥,+10");
 
         var sorted = ctx.Render<Flip7Table>(p => p
             .Add(x => x.View, Flip7View.Build(room, Alice))
             .Add(x => x.SortByValue, true));
-        // Number, then modifier, then the action card — the ♻ falls to the end.
+        // Number, then modifier, then the action card — the ♥ falls to the end.
         await Assert.That(string.Join(",", Seat(sorted, "Bob").QuerySelectorAll(".f7card").Select(c => c.TextContent)))
-            .IsEqualTo("5,+10,♻");
+            .IsEqualTo("5,+10,♥");
     }
 
     [Test]

@@ -474,6 +474,7 @@ button.clue-card:disabled { cursor: default; }
 .f7total { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
 .f7round { color: var(--muted); font-size: 0.75rem; }
 .f7round.bad { color: var(--bad); }
+.f7tentative { margin-left: auto; font-size: 0.75rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .f7empty { color: var(--muted); font-size: 0.8rem; font-style: italic; }
 
 .f7line { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.5rem 0 0.35rem; min-height: 2.1rem; }

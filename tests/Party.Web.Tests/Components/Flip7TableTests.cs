@@ -222,6 +222,17 @@ public class Flip7TableTests
     }
 
     [Test]
+    public async Task Each_seat_shows_its_total_if_banked_now()
+    {
+        using var ctx = new BunitContext();
+        var room = Room(new NumberCard(7), new NumberCard(2), new NumberCard(3),
+                        new ModifierCard(ModifierKind.Plus10));
+        room.Hit(Bob);   // Bob: 7 +10 = 17, nothing banked yet
+
+        await Assert.That(Seat(Render(ctx, room, Alice), "Bob").QuerySelector(".f7tentative")!.TextContent).IsEqualTo("→ 17");
+    }
+
+    [Test]
     public async Task Whose_go_it_is_is_marked()
     {
         using var ctx = new BunitContext();

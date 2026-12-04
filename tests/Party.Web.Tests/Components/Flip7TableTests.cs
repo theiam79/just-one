@@ -196,6 +196,21 @@ public class Flip7TableTests
     }
 
     [Test]
+    public async Task In_draw_order_a_flip_three_sits_before_the_cards_it_dealt()
+    {
+        using var ctx = new BunitContext();
+        var room = Room(new NumberCard(1), new NumberCard(2), new NumberCard(3),
+                        new ActionCard(ActionKind.FlipThree),
+                        new NumberCard(4), new NumberCard(5), new NumberCard(6));
+        room.Hit(Bob);                  // Bob draws the Flip Three
+        room.ChooseTarget(Bob, Carol);  // and lands it on Carol: 4, 5, 6
+
+        var cards = Seat(Render(ctx, room, Alice), "Carol").QuerySelectorAll(".f7card");
+        await Assert.That(string.Join(",", cards.Select(c => c.TextContent))).IsEqualTo("2,⤬3,4,5,6");
+        await Assert.That(cards[1].ClassList).Contains("used");
+    }
+
+    [Test]
     public async Task Whose_go_it_is_is_marked()
     {
         using var ctx = new BunitContext();

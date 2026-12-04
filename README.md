@@ -74,26 +74,6 @@ dotnet run --project src/Party.Web         # http://localhost:5201
 The web app always listens on **http://localhost:5201** (launch profile), under both the
 AppHost and standalone runs.
 
-## Host for friends via dev tunnels
-
-The AppHost includes Aspire's native dev tunnels integration (`Aspire.Hosting.DevTunnels`):
-a `tunnel` resource fronts the game's http endpoint with anonymous access enabled, so
-`aspire run` is all it takes — the public
-`https://….devtunnels.ms` URL appears on the **tunnel** resource in the Aspire dashboard.
-Share that URL (or URL + room code) with your friends.
-
-One-time setup: install the [devtunnel CLI](https://learn.microsoft.com/azure/developer/dev-tunnels/get-started#install)
-and run `devtunnel user login`. If the CLI is missing the tunnel resource reports it in
-the dashboard and the game still runs locally on port 5201.
-
-Notes:
-- The tunnel exposes the **http** endpoint; dev tunnels terminate TLS at the edge, and
-  the app deliberately does not redirect to its local https endpoint.
-- WebSockets (Blazor's circuit transport) work through dev tunnels out of the box.
-- Guests may see a one-time anonymous-access interstitial on first visit — just continue.
-- Don't want the tunnel on a given run? Comment out the `AddDevTunnel` block in
-  `src/Party.AppHost/AppHost.cs`, or run the web project standalone.
-
 ## Project layout
 
 ```

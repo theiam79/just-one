@@ -23,11 +23,18 @@ public sealed class Player
     public bool IsSpectator { get; set; }
 
     /// <summary>
-    /// Sat out by the host because they were away, rather than being skipped every round.
-    /// Unlike a mid-game spectator this persists across games while they stay away, and lifts
-    /// automatically as soon as they reconnect.
+    /// Sat out by the host, rather than being skipped every round. Unlike a mid-game spectator
+    /// this persists across games while they stay away. For a player who was away it lifts as soon
+    /// as they reconnect; see <see cref="SatOutWhilePresent"/> for one who wasn't.
     /// </summary>
     public bool BenchedForInactivity { get; set; }
+
+    /// <summary>
+    /// Sat out by the host while their session was still open — they walked away from the screen.
+    /// Reconnecting proves nothing here, so this bench lifts only when they say they're back (or
+    /// the host deals them back in), and it holds across games until then.
+    /// </summary>
+    public bool SatOutWhilePresent { get; set; }
 
     /// <summary>Number of live circuits (browser tabs) for this player; maintained by the web layer.</summary>
     public int ConnectionCount { get; set; }

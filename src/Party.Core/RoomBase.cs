@@ -227,10 +227,15 @@ public abstract class RoomBase(string code)
     }
 
     /// <summary>
-    /// Sits an away player out until they come back, so the host doesn't have to work around
-    /// them every round. The decision is sticky — it lifts while they're actually connected and
-    /// re-arms if they drop again — and clears once a new game starts with them present.
+    /// Sits a player out so the host doesn't have to work around them every round.
     /// </summary>
+    /// <remarks>
+    /// Two flavours, decided by whether they're connected. An <em>away</em> player's bench is
+    /// sticky — it lifts while they're actually connected and re-arms if they drop again — and
+    /// clears once a new game starts with them present. A player who is still connected (the
+    /// tab is open but nobody's there) can't be judged by their connection, so their bench lasts
+    /// until they say they're back via <see cref="ReturnFromBench"/>, across games if need be.
+    /// </remarks>
     public void BenchPlayer(Guid callerId, Guid targetId)
     {
         RequireHostPowers(callerId);
@@ -242,11 +247,6 @@ public abstract class RoomBase(string code)
             throw new GameRuleException("Bots are never away — remove it in the lobby instead.");
         }
 
-        if (player.IsConnected)
-        {
-            throw new GameRuleException("You can only sit out a player who's away.");
-        }
-
         if (player.IsSpectator)
         {
             throw new GameRuleException("They're already sitting out.");
@@ -254,7 +254,31 @@ public abstract class RoomBase(string code)
 
         player.IsSpectator = true;
         player.BenchedForInactivity = true;
+        player.SatOutWhilePresent = player.IsConnected;
         OnPlayerSidelined(targetId);
+    }
+
+    /// <summary>
+    /// Lifts a bench: the player saying they're back, or the host dealing them back in. They play
+    /// again from the next round, exactly as a reconnecting away player does.
+    /// </summary>
+    public void ReturnFromBench(Guid callerId, Guid targetId)
+    {
+        if (callerId != targetId)
+        {
+            RequireHostPowers(callerId);
+        }
+
+        var player = GetPlayer(targetId);
+        if (!player.BenchedForInactivity)
+        {
+            throw new GameRuleException("They're not sitting out.");
+        }
+
+        player.BenchedForInactivity = false;
+        player.SatOutWhilePresent = false;
+        player.IsSpectator = false;
+        OnConnectionChanged(targetId);
     }
 
     public void PlayerConnected(Guid id)
@@ -266,7 +290,7 @@ public abstract class RoomBase(string code)
         }
 
         player.ConnectionCount++;
-        if (player.BenchedForInactivity)
+        if (player.BenchedForInactivity && !player.SatOutWhilePresent)
         {
             // They're back — playing again from the next round. The bench decision itself is
             // kept so a brief reconnect doesn't discard it; it re-arms below if they drop again,
@@ -295,8 +319,12 @@ public abstract class RoomBase(string code)
         OnConnectionChanged(id);
     }
 
-    /// <summary>Whether a new game would leave this player sitting out: benched, and still away.</summary>
-    protected static bool StaysBenched(Player p) => p.BenchedForInactivity && !p.IsConnected;
+    /// <summary>
+    /// Whether a new game would leave this player sitting out: benched and still away, or sat out
+    /// at the screen and not yet back.
+    /// </summary>
+    protected static bool StaysBenched(Player p) =>
+        p.BenchedForInactivity && (!p.IsConnected || p.SatOutWhilePresent);
 
     /// <summary>Everyone who would be dealt into a game starting now.</summary>
     protected IEnumerable<Player> Seated => _players.Where(p => !p.IsSpectator);
@@ -320,6 +348,7 @@ public abstract class RoomBase(string code)
             // caps the roster, but a room switched from a bigger game can arrive over the limit.
             p.IsSpectator = seated >= MaxSeats;
             p.BenchedForInactivity = false;
+            p.SatOutWhilePresent = false;
             if (!p.IsSpectator)
             {
                 seated++;

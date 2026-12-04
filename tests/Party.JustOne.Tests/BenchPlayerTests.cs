@@ -179,11 +179,13 @@ public class BenchPlayerTests
     }
 
     [Test]
-    public async Task Cannot_bench_a_connected_player()
+    public async Task Benching_a_connected_player_stops_waiting_on_their_clue()
     {
+        // Their tab is open, but they've walked off and won't write one.
         var room = InClueWriting();
-        var ex = ExpectRuleError(() => room.BenchPlayer(Alice, Carol));
-        await Assert.That(ex.Message).Contains("away");
+        room.BenchPlayer(Alice, Carol);
+
+        await Assert.That(room.Round!.SkippedWriters).Contains(Carol);
     }
 
     [Test]

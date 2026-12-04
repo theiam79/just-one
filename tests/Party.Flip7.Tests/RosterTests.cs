@@ -103,12 +103,12 @@ public class RosterTests
     }
 
     [Test]
-    public async Task You_cannot_sit_out_someone_who_is_here()
+    public async Task Sitting_out_someone_still_here_banks_their_line_and_skips_them_next_round()
     {
         var room = Started3(Num(1), Num(2), Num(3));
+        room.BenchPlayer(Alice, Carol);   // tab open, nobody there
 
-        var error = ExpectRuleError(() => room.BenchPlayer(Alice, Carol));
-        await Assert.That(error.Message).Contains("only sit out a player who's away");
+        await Assert.That(room.Round![Carol].Status).IsEqualTo(RoundStatus.Stayed);
     }
 
     [Test]

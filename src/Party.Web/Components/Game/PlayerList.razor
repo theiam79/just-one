@@ -26,15 +26,27 @@
             }
             @if (p.IsBenched)
             {
-                <span class="badge soft" title="Sitting out while away; back in when they reconnect">sitting out</span>
+                <span class="badge soft" title="Sitting out — back in once they reconnect or say they're back">sitting out</span>
+                @if (p.Id == MyId)
+                {
+                    <button class="btn tiny" title="Deal me back in from the next round"
+                            @onclick="() => OnReturn.InvokeAsync(p.Id)">I'm back</button>
+                }
+                else if (HasHostPowers)
+                {
+                    <button class="btn tiny ghost" title="Deal them back in from the next round"
+                            @onclick="() => OnReturn.InvokeAsync(p.Id)">deal in</button>
+                }
             }
             else if (p.IsSpectator)
             {
                 <span class="badge soft" title="Joins next game">watching</span>
             }
-            else if (HasHostPowers && !p.IsConnected && !p.IsBot && p.Id != MyId)
+            else if (HasHostPowers && !p.IsBot && p.Id != MyId)
             {
-                <button class="btn tiny" title="Sit them out until they reconnect, instead of working around them every round"
+                <button class="btn tiny" title="@(p.IsConnected
+                            ? "Sit them out until they say they're back — for when the tab's open but nobody's there"
+                            : "Sit them out until they reconnect, instead of working around them every round")"
                         @onclick="() => OnBench.InvokeAsync(p.Id)">sit out</button>
             }
             @Badges?.Invoke(p)
@@ -49,8 +61,11 @@
 
     [Parameter, EditorRequired] public required bool HasHostPowers { get; set; }
 
-    /// <summary>Sit an away player out — the host's one roster power, and the same in every game.</summary>
+    /// <summary>Sit a player out — the host's roster power, and the same in every game.</summary>
     [Parameter] public EventCallback<Guid> OnBench { get; set; }
+
+    /// <summary>Lift a bench: a player saying they're back, or the host dealing them in.</summary>
+    [Parameter] public EventCallback<Guid> OnReturn { get; set; }
 
     /// <summary>Whatever this game wants to show against a name.</summary>
     [Parameter] public RenderFragment<RosterEntry>? Badges { get; set; }

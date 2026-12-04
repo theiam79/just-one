@@ -67,7 +67,8 @@ else
         }
 
         <PlayerList Seats="@_view.Roster" MyId="@_view.MyId" HasHostPowers="@_view.HasHostPowers"
-                    OnBench="@(id => Act(g => g.BenchPlayer(_view.MyId, id)))">
+                    OnBench="@(id => Act(g => g.BenchPlayer(_view.MyId, id)))"
+                    OnReturn="@(id => Act(g => g.ReturnFromBench(_view.MyId, id)))">
             <Badges Context="seat">
                 @{ var p = _view.Players.First(x => x.Id == seat.Id); }
                 @if (p.IsGuesser)

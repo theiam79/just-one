@@ -106,10 +106,10 @@ public sealed class CockroachPokerRoom : RoomBase
     /// </summary>
     /// <remarks>
     /// The pump is what actually plays for them, and it asks whether they are <em>connected</em>
-    /// rather than whether they are seated. That is the right question: the host may only sit out
-    /// somebody who is already away, and a player whose circuit is still open is sitting right
-    /// there and may still act. So this narrates the change and pumps; whether that plays a card
-    /// depends on whether anyone is waiting on somebody who has actually gone.
+    /// and not sat out at the screen. A player the host sat out while their tab was still open is
+    /// treated as gone; an away player whose bench lifted on reconnecting is back and may act. So
+    /// this narrates the change and pumps; whether that plays a card depends on whether anyone is
+    /// waiting on somebody who has actually gone.
     /// </remarks>
     protected override void OnPlayerSidelined(Guid id)
     {
@@ -711,7 +711,9 @@ public sealed class CockroachPokerRoom : RoomBase
                 return;
             }
 
-            if (IsConnected(id))
+            // Connected isn't enough: the host may have sat out someone whose tab is still open
+            // because they walked away from it. The table plays for them just the same.
+            if (IsConnected(id) && !IsSittingOut(id))
             {
                 ArmDeadline();   // stop: a real person is being asked
                 return;
@@ -895,6 +897,8 @@ public sealed class CockroachPokerRoom : RoomBase
     private IEnumerable<Creature> PileCreatures(Guid id) => _cards[id].FaceUp.Select(c => c.Creature);
 
     private bool IsConnected(Guid id) => Players.FirstOrDefault(p => p.Id == id)?.IsConnected ?? false;
+
+    private bool IsSittingOut(Guid id) => Players.FirstOrDefault(p => p.Id == id)?.SatOutWhilePresent ?? false;
 
     private string Name(Guid id) => Players.FirstOrDefault(p => p.Id == id)?.Name ?? "A player";
 

@@ -282,11 +282,90 @@ public class RoomBaseTests
     // ---- The sticky bench ----
 
     [Test]
-    public async Task Only_an_away_player_can_be_sat_out()
+    public async Task A_player_still_connected_can_be_sat_out()
+    {
+        // The tab is open but nobody's there.
+        var room = Lobby3();
+        room.BenchPlayer(Alice, Bob);
+
+        var bob = room.Players.Single(p => p.Id == Bob);
+        await Assert.That(bob.IsSpectator).IsTrue();
+        await Assert.That(bob.SatOutWhilePresent).IsTrue();
+    }
+
+    [Test]
+    public async Task Sitting_out_an_away_player_is_the_reconnect_kind()
     {
         var room = Lobby3();
-        var error = ExpectRuleError(() => room.BenchPlayer(Alice, Bob));
-        await Assert.That(error.Message).Contains("only sit out a player who's away");
+        room.PlayerDisconnected(Bob);
+        room.BenchPlayer(Alice, Bob);
+
+        await Assert.That(room.Players.Single(p => p.Id == Bob).SatOutWhilePresent).IsFalse();
+    }
+
+    [Test]
+    public async Task Reconnecting_does_not_lift_a_bench_made_while_present()
+    {
+        // A refresh or a second tab proves nothing about whether anyone's at the screen.
+        var room = Lobby3();
+        room.BenchPlayer(Alice, Bob);
+        room.PlayerDisconnected(Bob);
+        room.PlayerConnected(Bob);
+
+        await Assert.That(room.Players.Single(p => p.Id == Bob).IsSpectator).IsTrue();
+    }
+
+    [Test]
+    public async Task A_player_sat_out_while_present_stays_out_of_the_next_game()
+    {
+        var room = Lobby3();
+        room.BenchPlayer(Alice, Bob);
+        room.NewGame();
+
+        await Assert.That(room.SeatedIds).DoesNotContain(Bob);
+    }
+
+    [Test]
+    public async Task Saying_they_are_back_deals_them_in_again()
+    {
+        var room = Lobby3();
+        room.BenchPlayer(Alice, Bob);
+        room.ReturnFromBench(Bob, Bob);
+
+        var bob = room.Players.Single(p => p.Id == Bob);
+        await Assert.That(bob.IsSpectator).IsFalse();
+        await Assert.That(bob.BenchedForInactivity).IsFalse();
+        await Assert.That(bob.SatOutWhilePresent).IsFalse();
+        room.NewGame();
+        await Assert.That(room.SeatedIds).Contains(Bob);
+    }
+
+    [Test]
+    public async Task The_host_can_deal_a_sat_out_player_back_in()
+    {
+        var room = Lobby3();
+        room.BenchPlayer(Alice, Bob);
+        room.ReturnFromBench(Alice, Bob);
+
+        await Assert.That(room.Players.Single(p => p.Id == Bob).IsSpectator).IsFalse();
+    }
+
+    [Test]
+    public async Task Nobody_else_can_deal_a_sat_out_player_back_in()
+    {
+        var room = Lobby3();
+        room.BenchPlayer(Alice, Bob);
+
+        var error = ExpectRuleError(() => room.ReturnFromBench(Carol, Bob));
+        await Assert.That(error.Message).Contains("Only the host");
+    }
+
+    [Test]
+    public async Task Returning_someone_who_is_not_sitting_out_is_refused()
+    {
+        var room = Lobby3();
+        var error = ExpectRuleError(() => room.ReturnFromBench(Bob, Bob));
+        await Assert.That(error.Message).Contains("not sitting out");
     }
 
     [Test]

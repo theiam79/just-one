@@ -28,21 +28,34 @@ public class RosterChurnTests
         + room.RemovedCount;
 
     [Test]
-    public async Task The_host_can_only_sit_out_somebody_who_is_already_away()
+    public async Task Sitting_out_a_holder_who_is_still_connected_plays_their_card_for_them()
     {
-        var room = Started3([Rat], [], []);
+        // Their tab is open but they've walked off: connected, yet nobody is going to answer.
+        var room = StartedWith(new Scripted(0), [Rat], [], []);
+        room.Offer(Alice, room.CardOf(Alice, Rat), Bob, Rat);
+        await Assert.That(room.WaitingOn).IsEqualTo(Bob);
 
-        var error = ExpectRuleError(() => room.BenchPlayer(Alice, Bob));
+        room.BenchPlayer(Alice, Bob);
 
-        await Assert.That(error.Message).IsEqualTo("You can only sit out a player who's away.");
+        await Assert.That(room.LastResolution!.CallerId).IsEqualTo(Bob);
+    }
+
+    [Test]
+    public async Task Once_back_a_player_sat_out_at_the_screen_is_asked_again()
+    {
+        var room = StartedWith(new Scripted(0), [Rat, Rat], [], []);
+        room.BenchPlayer(Alice, Bob);
+        room.ReturnFromBench(Bob, Bob);
+        room.Offer(Alice, room.CardOf(Alice, Rat), Bob, Rat);
+
+        await Assert.That(room.WaitingOn).IsEqualTo(Bob);
     }
 
     [Test]
     public async Task Sitting_out_the_holder_changes_nothing_because_dropping_already_played_for_them()
     {
-        // The host can only sit out somebody who has already gone, and going away is itself what
-        // hands the decision to the table — so by the time the button is available the round is
-        // over. Sitting out is the host tidying up, not a second way to force a move.
+        // Going away is itself what hands the decision to the table — so by the time the host sits
+        // an away player out, the round is over. For them, sitting out is the host tidying up.
         var room = StartedWith(new Scripted(0), [Rat], [], []);
         room.Offer(Alice, room.CardOf(Alice, Rat), Bob, Rat);
         room.PlayerDisconnected(Bob);

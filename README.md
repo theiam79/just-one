@@ -4,7 +4,7 @@ Three party games for people who are already together on a call. Somebody create
 reads out the 4-letter code, everyone else types it in — and that is the whole setup. Rooms
 are temporary: state is in-memory only and a room is evicted after an hour of inactivity.
 
-- **Aspire 13.4** orchestration, **Blazor Server** UI on **.NET 10** — no JS framework
+- **Aspire 17** orchestration, **Blazor Server** UI on **.NET 11** — no JS framework
 - Rooms are joined with a 4-letter code or a shared link; refreshing the page rejoins your
   seat, since identity lives in `localStorage`
 - You pick the game when you create the room, so a code already knows what it is; from the
@@ -60,8 +60,13 @@ These show **Just One**; the other two games have their own screens.
 
 ## Run it
 
+Prerequisites: the [.NET 11 SDK](https://dotnet.microsoft.com/download) and the
+[Aspire CLI](https://aspire.dev/get-started/install-cli/) (17.x), which supplies the
+dashboard and orchestrator the AppHost needs.
+
 ```bash
-dotnet run --project src/Party.AppHost     # with the Aspire dashboard
+aspire run                                 # foreground, with the Aspire dashboard
+aspire start                               # or detached; `aspire stop` to end it
 # or, standalone (same app, fixed ports):
 dotnet run --project src/Party.Web         # http://localhost:5201
 ```
@@ -73,7 +78,7 @@ AppHost and standalone runs.
 
 The AppHost includes Aspire's native dev tunnels integration (`Aspire.Hosting.DevTunnels`):
 a `tunnel` resource fronts the game's http endpoint with anonymous access enabled, so
-`dotnet run --project src/Party.AppHost` is all it takes — the public
+`aspire run` is all it takes — the public
 `https://….devtunnels.ms` URL appears on the **tunnel** resource in the Aspire dashboard.
 Share that URL (or URL + room code) with your friends.
 

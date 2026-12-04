@@ -35,6 +35,12 @@ public sealed record Flip7PlayerView(
     /// </summary>
     public bool IsBot => BotLevel is not null || Persona is not null;
 
+    /// <summary>
+    /// Number cards in the live line — distinct by construction — counted toward Flip 7. Spent
+    /// duplicates don't count.
+    /// </summary>
+    public int NumberCount => Line.Count(c => c is NumberCard);
+
     /// <summary>Held, and worth nothing until it cancels a bust.</summary>
     public bool HasSecondChance => Line.Any(c => c is ActionCard { Kind: ActionKind.SecondChance });
 

@@ -52,6 +52,10 @@ else if (_handle is RoomHandle<Party.CockroachPoker.CockroachPokerRoom> cockroac
 {
     <CockroachPokerStage Handle="@cockroachPoker" PlayerId="@_playerId" PlayerName="@_name" />
 }
+else if (_handle is RoomHandle<Party.NahMate.NahMateRoom> nahMate)
+{
+    <NahMateStage Handle="@nahMate" PlayerId="@_playerId" PlayerName="@_name" />
+}
 else
 {
     <div class="home">
@@ -65,11 +69,14 @@ else
 
 @code {
     // The form is shared, so cap at whatever the strictest game allows rather than trusting
-    // the three to stay in step.
-    private static readonly int MaxNameLength =
-        Math.Min(
-            GameRoom.MaxNameLength,
-            Math.Min(Party.Flip7.Flip7Room.MaxNameLength, Party.CockroachPoker.CockroachPokerRoom.MaxNameLength));
+    // the games to stay in step.
+    private static readonly int MaxNameLength = new[]
+    {
+        GameRoom.MaxNameLength,
+        Party.Flip7.Flip7Room.MaxNameLength,
+        Party.CockroachPoker.CockroachPokerRoom.MaxNameLength,
+        Party.NahMate.NahMateRoom.MaxNameLength,
+    }.Min();
 
     [Parameter] public string Code { get; set; } = "";
 

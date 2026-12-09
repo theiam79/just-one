@@ -1,0 +1,39 @@
+@using Party.NahMate
+
+@* Everyone else's cards. Taken cards lie face up at a real table, so they're public here: how many
+   each player has, what they are, and what they cost so far. Their chips are not — at a real
+   table those are kept hidden, and no seat here has a chip count to show. *@
+
+<div class="nmtable">
+    @foreach (var p in View.InGame.Where(p => p.Id != View.MyId))
+    {
+        <div class="nmseat @(p.IsTurn ? "turn" : "") @(p.IsConnected ? "" : "away")">
+            <div class="nmseat-head">
+                <span class="dot @(p.IsConnected ? "on" : "off")" title="@(p.IsConnected ? "connected" : "away — the table plays for them")"></span>
+                <span class="player-name">@p.Name</span>
+                @if (p.IsHost)
+                {
+                    <span class="badge" title="Host">★</span>
+                }
+                @if (p.IsTurn)
+                {
+                    <span class="badge turn" title="The card is theirs to decide on">deciding</span>
+                }
+                @if (p.IsBenched)
+                {
+                    <span class="badge soft" title="Still in the game — the table plays for them">sitting out</span>
+                }
+                <span class="nmseat-count" title="Cards taken, and what they count for so far">
+                    @p.Cards.Count @(p.Cards.Count == 1 ? "card" : "cards") · @p.CardPoints pts
+                </span>
+            </div>
+            <NahMateCards Cards="p.Cards" Small="true" Landed="@LandedFor(p.Id)" />
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public required NahMateView View { get; set; }
+
+    private int? LandedFor(Guid id) => View.LastTake is { } t && t.TakerId == id ? t.Card : null;
+}

@@ -1,0 +1,78 @@
+@using Party.NahMate
+
+<div class="phase-card">
+    <h2>Lobby</h2>
+    <p>Share the room code (or the copied link) with everyone on your call.</p>
+
+    <p class="hint">
+        A card from @NahMateDeck.Lowest to @NahMateDeck.Highest is turned over. On your go,
+        <strong>take it</strong> — along with any chips sitting on it — or say <strong>nah</strong>
+        and pay one chip onto it to pass it on. Take a card and you go again on the next one. Out
+        of chips? You have to take it.
+    </p>
+    <p class="hint">
+        When the deck runs out, your cards count against you and every chip counts for you —
+        <strong>lowest score wins</strong>. A run of numbers in a row (22, 23, 24) only counts its
+        lowest card. @NahMateDeck.Removed cards are set aside unseen, and nobody can see how many
+        chips anyone else has until the end.
+    </p>
+
+    @if (Seated >= NahMateRoom.MinPlayers)
+    {
+        <p class="hint">@Seated players: <strong>@NahMateRules.StartingChips(Seated) chips</strong> each.</p>
+    }
+
+    @if (View.Players.Count > NahMateRoom.MaxPlayers && Watching.Count > 0)
+    {
+        <p class="hint">
+            Nah Mate seats @NahMateRoom.MaxPlayers — @string.Join(", ", Watching)
+            @(Watching.Count == 1 ? "is" : "are") watching this one.
+        </p>
+    }
+
+    @if (View.HasHostPowers)
+    {
+        <div class="timer-option">
+            <span class="timer-option-label">Decision timer</span>
+            @foreach (var seconds in TimerChoices)
+            {
+                <button class="btn tiny @(View.DecisionTimerSeconds == seconds ? "primary" : "ghost")"
+                        @onclick="() => Act(r => r.SetDecisionTimer(View.MyId, seconds))">
+                    @(seconds == 0 ? "off" : $"{seconds}s")
+                </button>
+            }
+        </div>
+        <p class="hint">
+            @(View.DecisionTimerSeconds == 0
+                ? "No clock. Anyone who's away says nah while they have chips, and takes it when they don't."
+                : $"Run out of time and you say nah if you can — or take it if you can't — after {View.DecisionTimerSeconds}s.")
+        </p>
+
+        <button class="btn primary big" disabled="@(Seated < NahMateRoom.MinPlayers)"
+                @onclick="() => Act(r => r.StartGame(View.MyId))">
+            Start game
+        </button>
+        @if (Seated < NahMateRoom.MinPlayers)
+        {
+            <p class="hint">
+                You need at least @NahMateRoom.MinPlayers players
+                (@(NahMateRoom.MinPlayers - Seated) more to go).
+            </p>
+        }
+    }
+    else
+    {
+        <p class="hint">Waiting for @(View.HostName ?? "the host") to start the game…</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public required NahMateView View { get; set; }
+    [Parameter, EditorRequired] public required Action<Action<NahMateRoom>> Act { get; set; }
+
+    private int Seated => Math.Min(View.Players.Count(p => !p.IsSpectator), NahMateRoom.MaxPlayers);
+
+    private IReadOnlyList<string> Watching => [.. View.Players.Where(p => p.IsSpectator).Select(p => p.Name)];
+
+    private static readonly int[] TimerChoices = [0, 15, 30, 45];
+}

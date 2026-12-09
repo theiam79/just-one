@@ -367,7 +367,7 @@ public class CockroachPokerResultPanelTests
             .Select(b => b.TextContent)
             .ToList();
 
-        await Assert.That(buttons).IsEquivalentTo(new[] { "Just One", "Flip 7" });
+        await Assert.That(buttons).IsEquivalentTo(new[] { "Just One", "Flip 7", "Nah Mate" });
         await Assert.That(buttons).DoesNotContain("Cockroach Poker");
     }
 

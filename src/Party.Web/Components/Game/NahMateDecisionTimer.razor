@@ -1,0 +1,37 @@
+@using Party.NahMate
+
+@* The decision clock. Countdown renders nothing for a null deadline. Only the player on the clock
+   reports its expiry, with the deadline they saw; the room checks both and ignores anything stale
+   or early. On a timeout the table plays the simple rule: nah if you can, otherwise take it. *@
+
+<Countdown Deadline="View.DecisionDeadline" OnExpired="Expired">
+    <div class="turn-timer @(context <= TimeSpan.Zero ? "up" : "")">
+        <span class="timer-icon" aria-hidden="true">⏱</span>
+        @if (context <= TimeSpan.Zero)
+        {
+            <span class="timer-clock">time's up</span>
+        }
+        else
+        {
+            <span class="timer-clock">@Seconds(context)s</span>
+            <span class="timer-who">@(View.IAmWaitedOn ? "your call" : $"{WaitingName} is deciding")</span>
+        }
+    </div>
+</Countdown>
+
+@code {
+    [Parameter, EditorRequired] public required NahMateView View { get; set; }
+    [Parameter, EditorRequired] public required Action<Action<NahMateRoom>> Act { get; set; }
+
+    private string WaitingName => View.WaitingOnId is { } id ? View.NameOf(id) : "Someone";
+
+    private static int Seconds(TimeSpan left) => Math.Max(0, (int)Math.Ceiling(left.TotalSeconds));
+
+    private void Expired()
+    {
+        if (View.IAmWaitedOn && View.WaitingOnId is { } id && View.DecisionDeadline is { } deadline)
+        {
+            Act(r => r.DecisionTimeUp(id, deadline));
+        }
+    }
+}

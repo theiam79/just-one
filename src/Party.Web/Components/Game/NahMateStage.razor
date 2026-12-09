@@ -1,0 +1,98 @@
+@using Party.NahMate
+@inherits RoomStage<NahMateRoom>
+
+@if (RoomClosed)
+{
+    <RoomNotice Heading="Room closed" Detail="@ClosedDetail" />
+}
+else if (_view is null && Error is not null)
+{
+    <RoomNotice Heading="Can't join this room" Detail="@Error" />
+}
+else if (_view is null)
+{
+    <div class="center-note">Joining…</div>
+}
+else
+{
+    <div class="room nah-mate">
+        <RoomChrome Code="@_view.Code" CanClose="@_view.HasHostPowers" OnClose="CloseRoom">
+            <Logo>Nah <span class="accent">Mate</span></Logo>
+        </RoomChrome>
+
+        @if (Error is not null)
+        {
+            <div class="banner error" @onclick="DismissError">@Error <span class="dismiss">✕</span></div>
+        }
+
+        @* Your chips and your score are yours alone — nobody else's screen has them. *@
+        @if (_view.Phase is NahMatePhase.Playing && _view.IAmInGame)
+        {
+            <div class="score-bar">
+                <div class="stat" title="Only you can see this"><span class="stat-value">@_view.MyChips</span><span class="stat-label">your chips</span></div>
+                <div class="stat" title="Your cards minus your chips — lowest wins. Only you can see this"><span class="stat-value">@_view.MyScore</span><span class="stat-label">your score</span></div>
+                <div class="stat"><span class="stat-value">@_view.CardsLeft</span><span class="stat-label">cards left</span></div>
+            </div>
+        }
+
+        @if (_view.Phase is NahMatePhase.Playing)
+        {
+            <NahMateDecisionTimer View="_view" Act="Act" />
+        }
+
+        <section class="stage">
+            @switch (_view.Phase)
+            {
+                case NahMatePhase.Lobby:
+                    <NahMateLobbyPanel View="_view" Act="Act" />
+                    break;
+                case NahMatePhase.Playing:
+                    <NahMateTurnPanel View="_view" Act="Act" />
+                    break;
+                case NahMatePhase.GameOver:
+                    <NahMateResultPanel View="_view" Act="Act" OnSwitchGame="SwitchGame" />
+                    break;
+            }
+        </section>
+
+        @if (_view.Phase is NahMatePhase.Playing)
+        {
+            <NahMateTable View="_view" />
+        }
+
+        <PlayerList Seats="@_view.Roster" MyId="@_view.MyId" HasHostPowers="@_view.HasHostPowers"
+                    OnBench="@(id => Act(r => r.BenchPlayer(_view.MyId, id)))"
+                    OnReturn="@(id => Act(r => r.ReturnFromBench(_view.MyId, id)))">
+            <Badges Context="seat">
+                @{ var p = _view.Seat(seat.Id); }
+                @if (p is not null && _view.Phase is NahMatePhase.Playing && p.IsInGame)
+                {
+                    @if (p.IsTurn)
+                    {
+                        <span class="badge turn" title="The card is theirs to decide on">deciding</span>
+                    }
+                    <span class="nmseat-count" title="Cards taken">@p.Cards.Count @(p.Cards.Count == 1 ? "card" : "cards")</span>
+                }
+            </Badges>
+        </PlayerList>
+
+        <RoomFeed Feed="Feed" MyId="PlayerId" OnSend="PostChat" />
+    </div>
+}
+
+@code {
+    private NahMateView? _view;
+
+    protected override void JoinRoom(NahMateRoom room, Guid playerId, string name)
+    {
+        room.Join(playerId, name);
+        room.PlayerConnected(playerId);
+    }
+
+    protected override void LeaveRoom(NahMateRoom room, Guid playerId) => room.PlayerDisconnected(playerId);
+
+    protected override void BuildView(RoomHandle<NahMateRoom> handle, Guid playerId) =>
+        _view = handle.Read(r => NahMateView.Build(r, playerId));
+
+    protected override void ClearView() => _view = null;
+}

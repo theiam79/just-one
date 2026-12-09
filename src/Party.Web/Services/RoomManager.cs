@@ -4,6 +4,7 @@ using Party.CockroachPoker;
 using Party.Core;
 using Party.Flip7;
 using Party.JustOne;
+using Party.NahMate;
 
 namespace Party.Web.Services;
 
@@ -33,6 +34,7 @@ public sealed class RoomManager(TimeProvider? time = null, TimeSpan? botMoveDela
     {
         GameType.CockroachPoker => new RoomHandle<CockroachPokerRoom>(code, game, CockroachPokerRoom.Standard(code, Random.Shared)),
         GameType.Flip7 => WithBots(new RoomHandle<Flip7Room>(code, game, Flip7Room.Standard(code, Random.Shared))),
+        GameType.NahMate => new RoomHandle<NahMateRoom>(code, game, NahMateRoom.Standard(code, Random.Shared)),
         GameType.JustOne => new RoomHandle<GameRoom>(code, game, new GameRoom(code, WordList.Words, Random.Shared)),
         _ => throw new ArgumentOutOfRangeException(nameof(game)),
     };

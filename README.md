@@ -1,6 +1,6 @@
 # Party Games
 
-Three party games for people who are already together on a call. Somebody creates a room,
+Four party games for people who are already together on a call. Somebody creates a room,
 reads out the 4-letter code, everyone else types it in — and that is the whole setup. Rooms
 are temporary: state is in-memory only and a room is evicted after an hour of inactivity.
 
@@ -33,7 +33,17 @@ given to a player at the table, which is where most of the arguing happens. Firs
 wins. The box says 3+ with no cap; 20 is ours, because past that everyone spends the
 round waiting.
 
-### Cockroach Poker — 2–6 players, bluffing
+#### Nah Mate — 3–7 players, take it or pay
+
+A card from 3 to 35 is turned over. On your go, take it — with any chips sitting on it —
+or say "nah" and pay a chip onto it to pass it on; take one and you go again on the next
+card, and with no chips left you have to take it. When the deck runs out your cards count
+against you, each chip counts for you, and lowest score wins (ties: more chips, then the
+highest card). A run of consecutive numbers only counts its lowest card. Nine cards are set
+aside unseen, and nobody sees anyone else's chips until the end. The feed narrates takes but
+never passes, so you can't just scroll back and count them.
+
+## Cockroach Poker — 2–6 players, bluffing
 
 Slide a card face down to somebody and say what it is: "this is a toad." They can call it
 true, call it a lie — whoever was wrong keeps the card, face up in front of them — or
@@ -83,24 +93,27 @@ src/Party.Core                    Game-agnostic room primitives (room codes, rul
 src/Party.JustOne                 Just One engine — rules state machine, no ASP.NET deps
 src/Party.Flip7                   Flip 7 engine — same shape, its own rules
 src/Party.CockroachPoker          Cockroach Poker engine — same shape again
-src/Party.Web                     Blazor Server app: rooms, real-time fan-out, UI for all three
+src/Party.NahMate                 Nah Mate engine — and again
+src/Party.Web                     Blazor Server app: rooms, real-time fan-out, UI for all four
 tests/Party.Core.Tests            TUnit tests for the shared room primitives
 tests/Party.JustOne.Tests         TUnit tests for the Just One engine
 tests/Party.Flip7.Tests           TUnit tests for the Flip 7 engine
 tests/Party.CockroachPoker.Tests  TUnit tests for the Cockroach Poker engine
+tests/Party.NahMate.Tests         TUnit tests for the Nah Mate engine
 tests/Party.Web.Tests             Tests for the web layer — views, snapshots, information hiding
 ```
 
-The `Party.*` naming is what lets three games share the room layer; `Party.Core` holds what
+The `Party.*` naming is what lets the games share the room layer; `Party.Core` holds what
 is genuinely game-agnostic, and each engine stays a plain synchronous library that knows
 nothing about ASP.NET.
 
 How real-time works: a singleton `RoomManager` holds each room behind a lock
 (`RoomHandle`); every mutation raises a `Changed` event and each player's Blazor circuit
 re-renders from an immutable per-viewer snapshot (`RoomView`, `Flip7View`,
-`CockroachPokerView`). Information hiding happens in the snapshot, so the Just One
+`CockroachPokerView`, `NahMateView`). Information hiding happens in the snapshot, so the Just One
 guesser's browser never receives the mystery word or unrevealed clues, and the Cockroach
-Poker holder's browser never receives the face of the card in front of them.
+Poker holder's browser never receives the face of the card in front of them, and no Nah Mate browser receives
+anyone's chip count but its own until the game is over.
 
 ## Tests
 

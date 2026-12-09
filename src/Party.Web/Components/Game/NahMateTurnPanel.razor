@@ -1,0 +1,66 @@
+@using Party.NahMate
+
+@* The card in the middle, the chips on it, and — on your go — the two choices. Below that, your
+   own cards, sorted and grouped into runs, because which numbers you already hold is most of
+   what decides whether this one is worth taking. *@
+
+<div class="phase-card nmturn">
+    <div class="nmmiddle">
+        @if (View.CurrentCard is { } card)
+        {
+            <span class="nmcard big" title="The card up for grabs">@card</span>
+        }
+        <div class="nmpot" title="Chips that come with the card">
+            <span class="nmchip" aria-hidden="true"></span>
+            <span><strong>@View.Pot</strong> @(View.Pot == 1 ? "chip" : "chips") on it</span>
+        </div>
+        <span class="hint">@View.CardsLeft @(View.CardsLeft == 1 ? "card" : "cards") left in the deck</span>
+    </div>
+
+    @if (View.IAmTurn)
+    {
+        <h2 class="nmprompt">Your call</h2>
+        <div class="nmactions">
+            <button class="btn primary big" @onclick="() => Act(r => r.Take(View.MyId))">
+                Take it@(View.Pot > 0 ? $" (+{View.Pot})" : "")
+            </button>
+            <button class="btn big" disabled="@View.IMustTake" @onclick="() => Act(r => r.Pass(View.MyId))">
+                Nah mate (−1)
+            </button>
+        </div>
+        @if (View.IMustTake)
+        {
+            <p class="hint">You're out of chips — you have to take it.</p>
+        }
+        @if (View.MyCostOfTaking is { } cost)
+        {
+            <p class="hint nmcost @(cost < 0 ? "good" : "")">@CostText(cost)</p>
+        }
+    }
+    else if (View.TurnId is { } turn)
+    {
+        <p class="waiting">@View.NameOf(turn) is deciding…</p>
+    }
+
+    @if (View.IAmInGame && View.Me is { } me)
+    {
+        <div class="nmmine">
+            <span class="stat-label">Your cards</span>
+            <NahMateCards Cards="me.Cards" Landed="@LandedFor(me.Id)" Empty="none yet — nice" />
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public required NahMateView View { get; set; }
+    [Parameter, EditorRequired] public required Action<Action<NahMateRoom>> Act { get; set; }
+
+    private int? LandedFor(Guid id) => View.LastTake is { } t && t.TakerId == id ? t.Card : null;
+
+    private static string CostText(int cost) => cost switch
+    {
+        > 0 => $"Taking it would add {cost} to your score.",
+        < 0 => $"Taking it would take {-cost} off your score.",
+        _ => "Taking it wouldn't change your score.",
+    };
+}

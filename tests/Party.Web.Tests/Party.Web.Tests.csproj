@@ -17,6 +17,7 @@
     <ProjectReference Include="../../src/Party.CockroachPoker/Party.CockroachPoker.csproj" />
     <ProjectReference Include="../../src/Party.Core/Party.Core.csproj" />
     <ProjectReference Include="../../src/Party.Flip7/Party.Flip7.csproj" />
+    <ProjectReference Include="../../src/Party.NahMate/Party.NahMate.csproj" />
     <ProjectReference Include="../../src/Party.Web/Party.Web.csproj" />
   </ItemGroup>
 </Project>

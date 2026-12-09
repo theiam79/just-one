@@ -1,0 +1,133 @@
+@using Party.NahMate
+@inject IJSRuntime JS
+
+@* The end: the scoreboard, with everyone's chips revealed at last, and the nine cards nobody got
+   to play with. Confetti for the winners. *@
+
+<Confetti Active="@(_prefRead && _confetti && IWon)" />
+
+<div class="phase-card">
+    <h2>@Headline</h2>
+
+    <div class="nmstandings">
+        @foreach (var s in View.Standings)
+        {
+            <div class="nmstanding @(s.Id == View.MyId ? "me" : "") @(s.Place == 1 ? "win" : "")">
+                <span class="nmplace">@Ordinal(s.Place)</span>
+                <span class="player-name">@View.NameOf(s.Id)</span>
+                <span class="nmscore" title="Cards minus chips — lowest wins">@s.Score</span>
+                <span class="nmbreakdown hint">@s.CardPoints in cards − @s.Chips @(s.Chips == 1 ? "chip" : "chips")</span>
+                <div class="nmstanding-cards">
+                    <NahMateCards Cards="s.Cards" Small="true" Empty="no cards" />
+                </div>
+            </div>
+        }
+    </div>
+
+    @if (View.RemovedCards.Count > 0)
+    {
+        <div class="nmremoved">
+            <span class="stat-label">Never in play</span>
+            <div class="nmcards small">
+                @foreach (var card in View.RemovedCards)
+                {
+                    <span class="nmcard removed">@card</span>
+                }
+            </div>
+        </div>
+    }
+
+    @if (View.HasHostPowers)
+    {
+        <button class="btn primary big" @onclick="() => Act(r => r.PlayAgain(View.MyId))">Play again</button>
+        <div class="switch-games">
+            <span class="switch-label">or switch the room to</span>
+            @foreach (var g in GameInfo.All.Where(g => g.Type != GameType.NahMate))
+            {
+                <button class="btn ghost" title="@g.Blurb" @onclick="() => OnSwitchGame(g.Type)">@g.Name</button>
+            }
+        </div>
+    }
+    else
+    {
+        <p class="hint">Waiting for @(View.HostName ?? "the host") to start another game…</p>
+    }
+
+    <label class="confetti-toggle" title="Turn the celebration on or off for this browser">
+        <input type="checkbox" checked="@(_prefRead && _confetti)" @onchange="ToggleConfetti" />
+        <span>🎉 confetti</span>
+    </label>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public required NahMateView View { get; set; }
+    [Parameter, EditorRequired] public required Action<Action<NahMateRoom>> Act { get; set; }
+
+    /// <summary>Host switches the room to another game, keeping the code and players.</summary>
+    [Parameter, EditorRequired] public required Action<GameType> OnSwitchGame { get; set; }
+
+    private const string ConfettiPref = "party-confetti";
+
+    private bool _confetti = true;
+    private bool _prefRead;
+
+    private bool IWon => View.Standings.Any(s => s.Id == View.MyId && s.Place == 1);
+
+    private string Headline
+    {
+        get
+        {
+            var winners = View.Standings.Where(s => s.Place == 1).Select(s => View.NameOf(s.Id)).ToList();
+            return winners.Count switch
+            {
+                0 => "The game is over.",
+                1 => $"{winners[0]} wins!",
+                _ => $"{string.Join(", ", winners.Take(winners.Count - 1))} and {winners[^1]} share the win!",
+            };
+        }
+    }
+
+    private static string Ordinal(int n) => (n % 100) switch
+    {
+        11 or 12 or 13 => $"{n}th",
+        _ => (n % 10) switch
+        {
+            1 => $"{n}st",
+            2 => $"{n}nd",
+            3 => $"{n}rd",
+            _ => $"{n}th",
+        },
+    };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                _confetti = await JS.InvokeAsync<bool>("party.getFlag", ConfettiPref, true);
+            }
+            catch (JSException)
+            {
+                _confetti = true;
+            }
+
+            _prefRead = true;
+            StateHasChanged();
+        }
+    }
+
+    private async Task ToggleConfetti(ChangeEventArgs e)
+    {
+        _confetti = e.Value is true;
+
+        try
+        {
+            await JS.InvokeVoidAsync("party.setFlag", ConfettiPref, _confetti);
+        }
+        catch (JSException)
+        {
+            // The toggle still applies for this render; it just won't be remembered.
+        }
+    }
+}

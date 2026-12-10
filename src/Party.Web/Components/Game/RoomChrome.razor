@@ -2,7 +2,7 @@
 @inject NavigationManager Nav
 
 @* The frame around every game: the way back, the code to read out, and the link to paste into
-   the call. Only the wordmark differs. *@
+   the call. Only the wordmark and the rules differ. *@
 
 <header class="room-header">
     <a class="logo small" href="/">@Logo</a>
@@ -26,11 +26,15 @@
                         @onclick="() => _confirmingClose = true">Close room</button>
             }
         }
+        <RulesInfo Game="Game" />
     </div>
 </header>
 
 @code {
     [Parameter, EditorRequired] public required string Code { get; set; }
+
+    /// <summary>Which game's rules the information button shows.</summary>
+    [Parameter, EditorRequired] public required GameType Game { get; set; }
 
     [Parameter, EditorRequired] public required RenderFragment Logo { get; set; }
 

@@ -17,7 +17,7 @@ else if (_view is null)
 else
 {
     <div class="room flip7">
-        <RoomChrome Code="@_view.Code" CanClose="@_view.HasHostPowers" OnClose="CloseRoom">
+        <RoomChrome Code="@_view.Code" Game="GameType.Flip7" CanClose="@_view.HasHostPowers" OnClose="CloseRoom">
             <Logo>Flip <span class="accent">7</span></Logo>
         </RoomChrome>
 

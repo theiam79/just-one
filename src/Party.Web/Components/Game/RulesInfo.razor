@@ -1,0 +1,35 @@
+@* The rules, one hover away in every phase. Hovering is CSS alone, so it costs no round trip;
+   a click pins it open, which is what makes it work on a touch screen and from the keyboard. *@
+
+<div class="rules-info @(_pinned ? "pinned" : null)" @onkeydown="OnKeyDown">
+    @if (_pinned)
+    {
+        <div class="rules-backdrop" @onclick="Close"></div>
+    }
+    <button type="button" class="rules-button" aria-label="How to play @Info.Name"
+            aria-expanded="@(_pinned ? "true" : "false")" aria-controls="rules-panel"
+            @onclick="() => _pinned = !_pinned">i</button>
+    <div class="rules-panel" id="rules-panel" role="region" aria-label="@Info.Name rules">
+        <h3>How to play @Info.Name</h3>
+        <p>@Info.Blurb</p>
+        <GameRules Game="Game" />
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public required GameType Game { get; set; }
+
+    private bool _pinned;
+
+    private GameInfo Info => GameInfo.For(Game);
+
+    private void Close() => _pinned = false;
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            Close();
+        }
+    }
+}

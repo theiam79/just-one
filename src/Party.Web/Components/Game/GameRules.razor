@@ -1,0 +1,54 @@
+@using Party.CockroachPoker
+@using Party.Flip7
+@using Party.NahMate
+
+@* Each game's rules as a quick reference. Numbers come from the engines, so they can't drift. *@
+
+<ul class="rules-list">
+    @switch (Game)
+    {
+        case GameType.JustOne:
+            <li><strong>Goal:</strong> as a team, guess as many of the @GameRoom.CardsPerGame cards as you can.</li>
+            <li><strong>Pick:</strong> the guesser picks a number from 1 to @GameRoom.WordsPerCard. Everyone else sees that word.</li>
+            <li><strong>Clue:</strong> everyone else secretly writes a one-word clue. With @GameRoom.TwoCluesMaxPlayers or fewer players it's usually two clues each.</li>
+            <li><strong>Cancel:</strong> matching clues cancel out. Before the guesser looks, tap any others that are too alike.</li>
+            <li><strong>Guess:</strong> right scores the card, and passing just loses it. A wrong guess loses this card <em>and</em> the next one.</li>
+            <li><strong>Close calls:</strong> if a guess isn't an exact match, the others decide whether it counts.</li>
+            break;
+
+        case GameType.Flip7:
+            <li><strong>Goal:</strong> be in the lead with @Flip7Rules.WinningScore or more at the end of a round. Level at the top means another round.</li>
+            <li><strong>Your go:</strong> hit for another card, or stay and bank your points.</li>
+            <li><strong>Bust:</strong> a second card of the same number scores you nothing this round.</li>
+            <li><strong>The deck:</strong> there are as many of each number as its value (twelve 12s, two 2s) and a single 0.</li>
+            <li><strong>Flip 7:</strong> @Flip7Rules.Flip7Count different numbers earns +@Flip7Rules.Flip7Bonus and ends the round for everyone.</li>
+            <li><strong>Modifiers:</strong> ×2 doubles your number cards, then +N cards are added. They can't bust you.</li>
+            <li><strong>Freeze:</strong> pick a player to bank their points and sit out the rest of the round.</li>
+            <li><strong>Flip Three:</strong> pick a player to take the next three cards.</li>
+            <li><strong>Second Chance:</strong> keep it to cancel one bust. If you already have one, give it away.</li>
+            break;
+
+        case GameType.CockroachPoker:
+            <li><strong>Goal:</strong> don't lose. There's one loser and no winner.</li>
+            <li><strong>Offer:</strong> slide a card face down to someone and name a creature. It can be the truth or a lie.</li>
+            <li><strong>Call it:</strong> say true or lie. If you're right, whoever handed it to you takes the card; if you're wrong, you do.</li>
+            <li><strong>Or pass it on:</strong> look at the card, then offer it to someone who hasn't had it yet, with any claim you like. If everyone has, you have to call it.</li>
+            <li><strong>Next:</strong> whoever takes the card puts it face up in front of them and leads the next round.</li>
+            <li><strong>You lose if</strong> you collect @CockroachPokerRules.StandardThreshold of one creature (@CockroachPokerRules.HeadToHeadThreshold in a two-player game), or it's your turn to lead and you have no cards.</li>
+            break;
+
+        case GameType.NahMate:
+            <li><strong>Goal:</strong> have the lowest score when the deck runs out.</li>
+            <li><strong>Take it:</strong> keep the card and any chips on it, then go again on the next card.</li>
+            <li><strong>Say nah:</strong> pay a chip onto the card to pass it on. With no chips left, you have to take it.</li>
+            <li><strong>Scoring:</strong> cards count against you and each chip takes a point off. A run like 22, 23, 24 only counts its lowest card.</li>
+            <li><strong>The deck:</strong> one each of @NahMateDeck.Lowest to @NahMateDeck.Highest, with @NahMateDeck.Removed removed unseen.</li>
+            <li><strong>Hidden:</strong> nobody sees anyone else's chips until the end.</li>
+            <li><strong>Ties:</strong> most chips wins, then the highest card.</li>
+            break;
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public required GameType Game { get; set; }
+}
